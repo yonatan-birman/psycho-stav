@@ -77,42 +77,14 @@ const lineOf=k=>{const a=LINES[k];return a[(new Date().getDate()+Math.floor(Date
 let voice=null;
 function pickVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang));voice=vs.find(v=>/Samantha|Google US English|Aria|Jenny/i.test(v.name))||vs.find(v=>/en[-_]US/i.test(v.lang))||vs[0]||null}catch(e){}}
 try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
-const SILENT='data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAADAAABZwAMjIyMjIyMjJFRUVFRUVFRVhYWFhYWFhYampqampqampqfX19fX19fX2QkJCQkJCQkKKioqKioqKiorW1tbW1tbW1yMjIyMjIyMja2tra2tra2trt7e3t7e3t7f//////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQDNwAAAAAAAAWcHqGxZwAAAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80DEpAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsSjAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=';
-/* Audio. The browser's built-in speech is muted by the iPhone silent switch; audio files are not.
-   Single words play a real pronunciation recording from the free dictionary API (dictionaryapi.dev);
-   sentences, and words with no recording, fall back to built-in speech. */
-const AKEY='stav-psy-audio';let AMAP={};try{AMAP=JSON.parse(localStorage.getItem(AKEY)||'{}')}catch(e){}
-const AU=new Audio();AU.setAttribute('playsinline','');AU.preload='auto';let auUnlocked=false;
-function unlockAudio(){if(auUnlocked)return;auUnlocked=true;try{AU.src=SILENT;AU.volume=0.01;const pr=AU.play();if(pr)pr.then(()=>{AU.pause();AU.volume=1}).catch(()=>{auUnlocked=false})}catch(e){auUnlocked=false}}
-document.addEventListener('touchend',unlockAudio,{passive:true});document.addEventListener('click',unlockAudio,true);
-const isWord=t=>/^[A-Za-z][A-Za-z'-]*$/.test(t.trim());
-const wordAudioPending={};
-function fetchWordAudio(w){w=w.trim().toLowerCase();if(w in AMAP)return Promise.resolve(AMAP[w]);if(wordAudioPending[w])return wordAudioPending[w];
-  return wordAudioPending[w]=fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(w)).then(r=>r.ok?r.json():[]).then(d=>{
-    const all=(Array.isArray(d)?d:[]).flatMap(e=>(e.phonetics||[]).map(p=>p.audio).filter(Boolean));
-    const url=all.find(a=>/-us\.mp3$/.test(a))||all.find(a=>/-uk\.mp3$/.test(a))||all[0]||'';
-    AMAP[w]=url;try{localStorage.setItem(AKEY,JSON.stringify(AMAP))}catch(e){}return url}).catch(()=>null).finally(()=>{delete wordAudioPending[w]})}
-const prefetchWord=w=>{if(w&&isWord(w))fetchWordAudio(w)};
-function playUrl(url,rate){try{try{speechSynthesis.cancel()}catch(e){}AU.pause();AU.src=url;AU.volume=1;AU.preservesPitch=true;AU.playbackRate=Math.max(0.6,Math.min(1.2,rate||1));const pr=AU.play();if(pr)pr.catch(()=>{});return true}catch(e){return false}}
-let sentHint=false;
-function speak(text,rate){
+function say(text,rate){
   try{const s=window.speechSynthesis;if(!s||!window.SpeechSynthesisUtterance){toast('ההקראה לא נתמכת בדפדפן הזה');return}
   if(!voice)pickVoice();
   const u=new SpeechSynthesisUtterance(text);u.lang='en-US';if(voice)u.voice=voice;u.rate=rate||S.rate||0.9;u.volume=1;
   u.onerror=e=>{if(e.error!=='interrupted'&&e.error!=='canceled')toast('ההקראה נכשלה ('+e.error+')')};
   window.__utt=u;/* keeps iOS from dropping the utterance */
-  AU.pause();
   if(s.speaking||s.pending){s.cancel();setTimeout(()=>{s.speak(u);s.resume()},80)}else{s.speak(u);s.resume()}
-  if(!sentHint&&/iPhone|iPad/.test(navigator.userAgent)){sentHint=true;toast('משפטים מוקראים רק כשהאייפון לא במצב שקט')}
   }catch(e){toast('ההקראה לא זמינה כאן')}
-}
-function say(text,rate){
-  unlockAudio();
-  if(isWord(text)){const w=text.trim().toLowerCase(),r=(rate||S.rate||0.9)/0.9;
-    if(AMAP[w]){playUrl(AMAP[w],r);return}
-    if(AMAP[w]===''){speak(text,rate);return}
-    fetchWordAudio(w).then(url=>{if(url)playUrl(url,r);else speak(text,rate)});return}
-  speak(text,rate);
 }
 const SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
 const sayBtn=(t,label='',rate)=>`<button class="say" data-say="${esc(t)}"${rate?` data-rate="${rate}"`:''} aria-label="השמעה">${SPK}${label}</button>`;
@@ -449,7 +421,7 @@ V.settings=()=>`<div class="top"><h1>הגדרות</h1><button class="iconbtn" da
   <label for="sExam">תאריך הבחינה (לא חובה)</label><input id="sExam" type="date" value="${esc(S.exam)}">
   <label><input type="checkbox" id="sSay" ${S.autoSay?'checked':''} style="width:auto;min-height:0"> הקראה אוטומטית של מילים באנגלית</label>
   <label for="sRate">מהירות הקראה</label><select id="sRate">${[[0.7,'איטית'],[0.9,'רגילה'],[1.05,'מהירה']].map(([v,l])=>`<option value="${v}" ${v===S.rate?'selected':''}>${l}</option>`).join('')}</select>
-  <div style="margin-top:10px">${sayBtn('however',' בדיקת מילה')} ${sayBtn('Hello Stav, ready to study?',' בדיקת משפט')}</div><p class="small mute" style="margin-top:8px">מילים בודדות מושמעות מהקלטות אמיתיות של מילון ונשמעות גם במצב שקט. משפטים וקטעי שמע מוקראים על ידי האייפון, ובמצב שקט הוא משתיק אותם.</p></div>
+  <div style="margin-top:10px">${sayBtn('Hello Stav, ready to study?',' בדיקת הקראה')}</div><p class="small mute" style="margin-top:8px">באייפון ההקראה לא נשמעת כשהמכשיר במצב שקט. אם לא שומעים כלום, כדאי לבדוק את מתג השקט ואת עוצמת הקול.</p></div>
   <div class="card"><label class="row" style="justify-content:space-between;flex-wrap:nowrap;margin:0;font-weight:400"><span><b>מצב יונתן</b><br><span class="small mute">תרגול בלי שום דבר יירשם: לא רצף, לא מילים, לא דיוק בנושאים ולא מבחנים. חל רק על המכשיר הזה.</span></span><input type="checkbox" id="sJM" ${JM()?'checked':''} style="width:28px;height:28px;min-height:0;flex:none;accent-color:var(--coral)"></label></div>
   <div class="card"><h3>שמירה בשרת</h3><p class="small" id="syncSt">${syncTxt()}</p>${SYNC?'<button class="btn alt" data-act="syncnow">סנכרון עכשיו</button>':''}</div>
   <div class="card"><h3>גיבוי ידני</h3><p class="small mute">${SYNC?'לא חובה, השרת שומר הכול. שימושי אם רוצים עותק נוסף.':'כדי לעבור למכשיר אחר: מעתיקים את הקוד ומדביקים שם.'}</p>
@@ -483,7 +455,6 @@ function inpHTML(q,showAns,ch){let h=`<div class="q">${q.prompt}</div>`;
  return h}
 function doChk(){const i=$('#spin');if(!i||!i.value.trim()){toast('הקלידי את המילה קודם');return}answer(i.value)}
 function drawSes(){
-  if(SES.qs[SES.i].wordSay)prefetchWord(SES.qs[SES.i].wordSay);if(SES.qs[SES.i].listenWord)prefetchWord(SES.qs[SES.i].listenWord);
   const s=SES,q=s.qs[s.i],n=s.qs.length,ch=s.ans[s.i];
   const showAns=s.mode==='practice'&&ch!==null;
   let h=`<div class="sbar"><button class="iconbtn" data-act="quit" aria-label="יציאה">✕</button><div style="flex:1"><b>${esc(s.title)}</b><div class="bar" style="height:8px;margin-top:4px"><div style="width:${(s.i+(showAns?1:0))/n*100}%"></div></div></div>${s.mode==='exam'&&s.time?'<span class="timer" id="timer"></span>':''}<span class="small mute">${s.i+1}/${n}</span></div>`;
@@ -529,7 +500,7 @@ function startFlash(unit){
 }
 function drawFlash(){
   if(FC.i>=FC.ids.length){$('#app').innerHTML=`<div class="card" style="text-align:center"><img src="${proudImg()}" alt="" style="width:150px;aspect-ratio:1;border-radius:50%;object-fit:cover;border:5px solid var(--sun)"><h2 style="margin:12px 0">סיימת את הכרטיסיות!</h2><p><b>עברת על ${FC.ids.length-FC.again.size} מילים</b></p><div class="row" style="justify-content:center"><span class="pill">ידעת: ${FC.ids.length-2*FC.again.size}</span><span class="pill" style="background:var(--coral2);color:var(--coral)">לא ידעת: ${FC.again.size}</span></div><p class="small mute">${FC.again.size?'המילים שלא ידעת יחזרו בסבב הכרטיסיות הבא, עד שיישבו טוב.':'כל המילים יחזרו בעוד כמה ימים, לחיזוק.'}</p><p>${esc(lineOf('proud'))}</p><button class="btn" data-act="home">לדף הבית</button></div>`;FC=null;celebrate();return}
-  const w=WID[FC.ids[FC.i]],r=S.words[w.id];FC.flip=false;prefetchWord(w.w);const nx=FC.ids[FC.i+1];if(nx)prefetchWord(WID[nx].w);
+  const w=WID[FC.ids[FC.i]],r=S.words[w.id];FC.flip=false;
   $('#app').innerHTML=`<div class="sbar"><button class="iconbtn" data-act="quit" aria-label="יציאה">✕</button><div style="flex:1"><b>כרטיסיות</b><div class="bar" style="height:8px;margin-top:4px"><div style="width:${FC.i/FC.ids.length*100}%"></div></div></div><span class="small mute">${FC.i+1}/${FC.ids.length}</span></div>
   <div class="fc-wrap"><div class="fc" id="fcard" data-act="flip" role="button" tabindex="0" aria-label="הפיכת הכרטיסייה">
    <div class="face front"><span class="pill">${r?'חזרה':'מילה חדשה'} · ${POS[w.p]}</span><div class="w">${esc(w.w)}</div>${sayBtn(w.w,' השמעה')}<div class="tap">הקישי על הכרטיסייה לפירוש</div></div>

@@ -78,8 +78,13 @@ let voice=null;
 function pickVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang));voice=vs.find(v=>/Samantha|Google US English|Aria|Jenny/i.test(v.name))||vs.find(v=>/en[-_]US/i.test(v.lang))||vs[0]||null}catch(e){}}
 try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
 function say(text,rate){
-  try{const s=window.speechSynthesis;if(!s){toast('ההקראה לא נתמכת בדפדפן הזה');return}
-  s.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-US';if(voice)u.voice=voice;u.rate=rate||S.rate;s.speak(u)}catch(e){toast('ההקראה לא זמינה כאן')}
+  try{const s=window.speechSynthesis;if(!s||!window.SpeechSynthesisUtterance){toast('ההקראה לא נתמכת בדפדפן הזה');return}
+  if(!voice)pickVoice();
+  const u=new SpeechSynthesisUtterance(text);u.lang='en-US';if(voice)u.voice=voice;u.rate=rate||S.rate||0.9;u.volume=1;
+  u.onerror=e=>{if(e.error!=='interrupted'&&e.error!=='canceled')toast('ההקראה נכשלה ('+e.error+')')};
+  window.__utt=u;/* keeps iOS from dropping the utterance */
+  if(s.speaking||s.pending){s.cancel();setTimeout(()=>{s.speak(u);s.resume()},80)}else{s.speak(u);s.resume()}
+  }catch(e){toast('ההקראה לא זמינה כאן')}
 }
 const SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
 const sayBtn=(t,label='',rate)=>`<button class="say" data-say="${esc(t)}"${rate?` data-rate="${rate}"`:''} aria-label="השמעה">${SPK}${label}</button>`;
@@ -416,7 +421,7 @@ V.settings=()=>`<div class="top"><h1>הגדרות</h1><button class="iconbtn" da
   <label for="sExam">תאריך הבחינה (לא חובה)</label><input id="sExam" type="date" value="${esc(S.exam)}">
   <label><input type="checkbox" id="sSay" ${S.autoSay?'checked':''} style="width:auto;min-height:0"> הקראה אוטומטית של מילים באנגלית</label>
   <label for="sRate">מהירות הקראה</label><select id="sRate">${[[0.7,'איטית'],[0.9,'רגילה'],[1.05,'מהירה']].map(([v,l])=>`<option value="${v}" ${v===S.rate?'selected':''}>${l}</option>`).join('')}</select>
-  <div style="margin-top:10px">${sayBtn('Hello Stav, ready to study?',' בדיקת הקראה')}</div></div>
+  <div style="margin-top:10px">${sayBtn('Hello Stav, ready to study?',' בדיקת הקראה')}</div><p class="small mute" style="margin-top:8px">באייפון ההקראה לא נשמעת כשהמכשיר במצב שקט. אם לא שומעים כלום, כדאי לבדוק את מתג השקט ואת עוצמת הקול.</p></div>
   <div class="card"><label class="row" style="justify-content:space-between;flex-wrap:nowrap;margin:0;font-weight:400"><span><b>מצב יונתן</b><br><span class="small mute">תרגול בלי שום דבר יירשם: לא רצף, לא מילים, לא דיוק בנושאים ולא מבחנים. חל רק על המכשיר הזה.</span></span><input type="checkbox" id="sJM" ${JM()?'checked':''} style="width:28px;height:28px;min-height:0;flex:none;accent-color:var(--coral)"></label></div>
   <div class="card"><h3>שמירה בשרת</h3><p class="small" id="syncSt">${syncTxt()}</p>${SYNC?'<button class="btn alt" data-act="syncnow">סנכרון עכשיו</button>':''}</div>
   <div class="card"><h3>גיבוי ידני</h3><p class="small mute">${SYNC?'לא חובה, השרת שומר הכול. שימושי אם רוצים עותק נוסף.':'כדי לעבור למכשיר אחר: מעתיקים את הקוד ומדביקים שם.'}</p>

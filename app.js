@@ -417,7 +417,7 @@ V.progress=()=>{
 };
 let resetArm=false;
 V.settings=()=>`<div class="top"><h1>הגדרות</h1><button class="iconbtn" data-go="home" aria-label="חזרה">→</button></div>
-  <div class="card"><label for="sGoal">יעד יומי (תרגולים)</label><select id="sGoal">${[10,15,20,30,40,60].map(n=>`<option ${n===S.goal?'selected':''}>${n}</option>`).join('')}</select>
+  <div class="card"><label for="sGoal">יעד יומי (תרגולים)</label><select id="sGoal">${[10,15,20,30,40,50,60,80,100,120,150,200].map(n=>`<option ${n===S.goal?'selected':''}>${n}</option>`).join('')}</select>
   <label for="sExam">תאריך הבחינה (לא חובה)</label><input id="sExam" type="date" value="${esc(S.exam)}">
   <label><input type="checkbox" id="sSay" ${S.autoSay?'checked':''} style="width:auto;min-height:0"> הקראה אוטומטית של מילים באנגלית</label>
   <label for="sRate">מהירות הקראה</label><select id="sRate">${[[0.7,'איטית'],[0.9,'רגילה'],[1.05,'מהירה']].map(([v,l])=>`<option value="${v}" ${v===S.rate?'selected':''}>${l}</option>`).join('')}</select>

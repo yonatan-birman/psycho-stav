@@ -111,6 +111,32 @@ label{display:block;font-weight:700;margin:12px 0 6px}
 .tbl{border-collapse:collapse;margin:4px 0 4px;font-size:15px}.tbl td,.tbl th{border:1px solid var(--line);padding:6px 12px;text-align:center}.tbl th{background:var(--teal2)}
 .tile span+span{margin-top:6px}
 #jbadge{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:20;background:var(--ink);color:var(--bg);font-size:13px;font-weight:700;padding:5px 14px;border-radius:99px;pointer-events:none;white-space:nowrap}body.jmode #jbadge{display:block}body.insession #jbadge{bottom:calc(8px + env(safe-area-inset-bottom))}
+mark{background:var(--sun2);color:inherit;border-radius:4px;padding:0 3px}
+/* motion */
+#app.enter>*{animation:fadeUp .32s cubic-bezier(.2,.7,.2,1) both}
+#app.enter>*:nth-child(2){animation-delay:.03s}#app.enter>*:nth-child(3){animation-delay:.06s}#app.enter>*:nth-child(4){animation-delay:.09s}#app.enter>*:nth-child(n+5){animation-delay:.12s}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}}
+.tile,.mode,.btn,.opt,.iconbtn,.say{transition:transform .15s ease,background-color .2s,border-color .2s,box-shadow .2s}
+.tile:active,.mode:active,.btn:active,.opt:active:not(:disabled),.iconbtn:active,.say:active{transform:scale(.97)}
+.opt.right{animation:pop .35s ease}.opt.wrong{animation:shake .35s ease}
+@keyframes pop{50%{transform:scale(1.025)}}
+@keyframes shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+.explain{animation:fadeUp .3s ease both}
+.modal{animation:fadeIn .2s ease}.modal .card{animation:fadeUp .3s cubic-bezier(.2,.7,.2,1)}
+@keyframes fadeIn{from{opacity:0}}
+/* flashcard */
+.fc-wrap{perspective:1200px;margin:8px 0 16px;animation:cardIn .4s cubic-bezier(.2,.7,.2,1)}
+@keyframes cardIn{from{opacity:0;transform:translateX(-24px) rotate(-1.5deg)}}
+.fc{position:relative;height:min(52vh,380px);transform-style:preserve-3d;transition:transform .6s cubic-bezier(.3,.7,.2,1);cursor:pointer;outline-offset:6px}
+.fc.on{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;-webkit-backface-visibility:hidden;backface-visibility:hidden;border-radius:24px;background:var(--card);box-shadow:0 1px 0 var(--line),0 14px 34px -18px rgba(120,40,20,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:22px;text-align:center}
+.face.back{transform:rotateY(180deg);background:linear-gradient(var(--card),var(--card)) padding-box;border:2px solid var(--teal2)}
+.face .w{font-size:clamp(36px,10vw,54px);font-weight:800;direction:ltr}
+.face .h{font-size:28px;font-weight:800}
+.face .ex{font-size:16px;color:var(--mute);max-width:34ch}
+.face .tap{font-size:13px;color:var(--mute);margin-top:6px}
+.fcbtns{display:flex;gap:10px;opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .3s ease .25s,transform .3s ease .25s}
+.fcbtns.show{opacity:1;transform:none;pointer-events:auto}
 details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .theory li{margin-bottom:6px}
 .theory .f{direction:ltr;unicode-bidi:isolate;font-weight:700;background:var(--sun2);padding:1px 6px;border-radius:6px}

@@ -16,7 +16,7 @@ const HEDAY=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
 
 /* ---------- state ---------- */
 const KEY='stav-psy-v1';
-const DEF={goal:20,days:{},topics:{},words:{},sims:[],official:[],exam:'',remind:'20:00',autoSay:true,rate:0.9,celebrated:{},newPerDay:10};
+const DEF={goal:20,days:{},topics:{},words:{},sims:[],official:[],exam:'',remind:'20:00',autoSay:false,rate:0.9,celebrated:{},newPerDay:10};
 let S;
 try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=Object.assign({},DEF)}
 /* ---------- server sync (Supabase) ---------- */
@@ -24,11 +24,12 @@ const SYNC=(window.SYNC_CONFIG&&SYNC_CONFIG.url&&SYNC_CONFIG.key)?SYNC_CONFIG:nu
 let syncSt={s:SYNC?'connecting':'off',at:0},pushT=null,dirty=false,pulled=false;const loadStamp=S.updated||0;
 const sHead=()=>{const h={apikey:SYNC.key,'Content-Type':'application/json'};if(!SYNC.key.startsWith('sb_'))h.Authorization='Bearer '+SYNC.key;return h};
 const sURL=()=>SYNC.url.replace(/\/+$/,'')+'/rest/v1/progress';
+function migrate(){if(!S.m1){S.autoSay=false;S.m1=1;return true}return false}
 function save(){S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(SYNC){dirty=true;clearTimeout(pushT);pushT=setTimeout(push,1200)}}
 async function push(keep){if(!SYNC||!dirty||!pulled)return;dirty=false;try{const r=await fetch(sURL(),{method:'POST',keepalive:!!keep,headers:Object.assign(sHead(),{Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id:'stav',data:S,updated_at:new Date(S.updated||Date.now()).toISOString()})});if(!r.ok)throw r.status;setSync('ok')}catch(e){dirty=true;setSync('err')}}
 async function pull(){if(!SYNC)return;try{const r=await fetch(sURL()+'?id=eq.stav&select=data',{headers:sHead()});if(!r.ok)throw r.status;const rows=await r.json(),rem=rows[0]&&rows[0].data;
   const base=pulled?(S.updated||0):loadStamp;pulled=true;
-  if(rem&&(rem.updated||0)>base){S=Object.assign({},DEF,rem);dirty=false;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(!SES&&!FC)route()}
+  if(rem&&(rem.updated||0)>base){S=Object.assign({},DEF,rem);dirty=false;if(migrate())save();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(!SES&&!FC)route()}
   else if(!rem||(S.updated||0)>(rem.updated||0)){dirty=true;await push()}
   setSync('ok')}catch(e){setSync('err')}}
 function setSync(x){syncSt={s:x,at:Date.now()};const el=document.getElementById('syncSt');if(el)el.textContent=syncTxt()}
@@ -226,7 +227,7 @@ function build(kind,n=10){
    case 'en.spell':return wordPool(n).map(spq);
    case 'en.scconn':return shuf(W.filter(w=>w.p==='conn')).slice(0,n).map(scq);
    case 'en.rc2':{const [a,b]=shuf([...PASSAGES.keys()]);return[...rcqs(a),...rcqs(b)]}
-   case 'en.mix':return shuf([...build('en.vocab',4),...build('en.sc',3),...build('en.rs',3)]);
+   case 'en.mix':return shuf([...build('en.sc',5),...build('en.rs',5)]);
    case 'v.lggen':return Array.from({length:n},genLogic);
    case 'en.sc':return wordPool(n).map(scq);
    case 'en.rs':return shuf(RESTATE).slice(0,Math.min(n,RESTATE.length)).map(rsq);
@@ -236,15 +237,15 @@ function build(kind,n=10){
    case 'v.an':return shuf(ANALOGIES).slice(0,n).map(anq);
    case 'v.lg':return shuf([...shuf(LOGIC).slice(0,Math.ceil(n/2)).map(lgq),...Array.from({length:Math.floor(n/2)},genLogic)]);
    case 'v.hw':return shuf(HEB_WORDS).slice(0,n).map(hwq);
-   case 'v.mix':return shuf([...shuf(ANALOGIES).slice(0,4).map(anq),...shuf(LOGIC).slice(0,1).map(lgq),genLogic(),genLogic(),...shuf(HEB_WORDS).slice(0,3).map(hwq)]);
+   case 'v.mix':return shuf([...shuf(ANALOGIES).slice(0,5).map(anq),...shuf(LOGIC).slice(0,2).map(lgq),genLogic(),genLogic(),genLogic()]);
    case 'q.mix':return Array.from({length:n},(_,i)=>QT[i%QT.length].g());
-   case 'quick':return shuf([...build('en.vocab',4),...build('en.sc',2),...build('q.mix',2),...build('v.mix',10).slice(0,2)]);
+   case 'quick':return shuf([...build('en.sc',3),...build('en.rs',2),...build('q.mix',3),...build('v.mix',10).slice(0,2)]);
   }
   if(kind.startsWith('q.'))return Array.from({length:n},()=>QTK[kind.slice(2)].g());
   return [];
 }
 function amirnetSim(){const p=R(0,PASSAGES.length-1);return[...build('en.sc',8),...shuf(RESTATE).slice(0,4).map(rsq),...rcqs(p),...lsqs(R(0,LISTEN.length-1))]}
-function psySim(){return[...shuf(QT.flatMap(t=>[t.g(),t.g()])),...shuf([...shuf(ANALOGIES).slice(0,8).map(anq),...shuf(LOGIC).slice(0,3).map(lgq),genLogic(),genLogic(),genLogic(),...shuf(HEB_WORDS).slice(0,6).map(hwq)])]}
+function psySim(){return[...shuf(QT.flatMap(t=>[t.g(),t.g()])).slice(0,20),...shuf([...shuf(ANALOGIES).slice(0,10).map(anq),...shuf(LOGIC).slice(0,4).map(lgq),...Array.from({length:6},genLogic)])]}
 
 /* ---------- estimates ---------- */
 function est(c,n){if(!n)return null;const p=c/n,adj=Math.max(0,(p-.25)/.75),s=50+100*adj,se=Math.sqrt(Math.max(p*(1-p),.04)/n)/.75*100,m=1.96*se+8;return{s:Math.round(clamp(s,50,150)),lo:Math.round(clamp(s-m,50,150)),hi:Math.round(clamp(s+m,50,150)),n,p}}
@@ -284,31 +285,31 @@ const RUNT=Object.assign({quick:'תרגול מהיר','en.listen':'שמיעת מ
 const SPR=n=>`${n} שאלות ב־${Math.round(n*0.75)} דקות, משוב בסוף`;
 const SUBS={
  'en-vocab':{area:'en',name:'אוצר מילים',ic:'Aa',t:'en.vocab',d:()=>`${W.length} מילים אקדמיות ב־${UNITS.length} יחידות. ${mastered()} כבר נשלטות.`,
-  modes:()=>[['flash','כרטיסיות חכמות',`${due().length} מילים לחזרה ועד ${S.newPerDay} מילים חדשות. את מסמנת אם ידעת`],['run:en.vocab','חידון מעורב','10 מילים: תרגום לשני הכיוונים ושמיעה'],['run:en.en2he','מאנגלית לעברית','10 מילים, בוחרים את הפירוש'],['run:en.he2en','מעברית לאנגלית','10 פירושים, בוחרים את המילה באנגלית'],['run:en.listen','שמיעה','שומעים מילה ובוחרים פירוש'],['run:en.spell','כתיב','שומעים מילה ומקלידים אותה באנגלית'],['run:en.hard','המילים הקשות שלי',`${W.filter(w=>(S.words[w.id]||{}).bad>0).length} מילים שטעית בהן`],['go:words','מאגר המילים','כל המילים לפי יחידות, עם חיפוש וכרטיסיות ליחידה']],
+  modes:()=>[['flash','כרטיסיות חכמות',`${due().length} מילים לחזרה ועד ${S.newPerDay} מילים חדשות. מילים שטעית בהן חוזרות מהר יותר`],['run:en.en2he','חידון מילים','10 מילים באנגלית, בוחרים את הפירוש. כמו בבחינה: מזהים משמעות, לא כותבים'],['go:words','מאגר המילים','כל המילים לפי יחידות, עם חיפוש וכרטיסיות ליחידה']],
   tips:['מילות הקישור (היחידה הראשונה) הכי משתלמות: הן קובעות את כיוון המשפט.','עדיף 10 דקות כרטיסיות כל יום משעה פעם בשבוע. המילים חוזרות בדיוק כשהן מתחילות להישכח.','תשמעי כל מילה ותגידי אותה בקול. זה מחזק את הזיכרון.']},
  'en-sc':{area:'en',name:'השלמת משפטים',ic:'__',t:'en.sc',d:()=>'משפט עם מילה חסרה וארבע אפשרויות. השאלות נבנות מתוך מאגר המילים, אז הן לא נגמרות.',
-  modes:()=>[['run:en.sc','תרגול','10 משפטים, הסבר אחרי כל תשובה'],['run:en.scconn','מילות קישור בלבד','10 משפטים שחסרה בהם מילת קישור'],['sprint:en.sc','ספרינט',SPR(12)]],
+  modes:()=>[['run:en.sc','תרגול','10 משפטים, הסבר אחרי כל תשובה'],['sprint:en.sc','ספרינט',SPR(12)]],
   tips:['לקרוא את כל המשפט לפני שמסתכלים על התשובות.','לחפש מילת קישור (but, although, because): היא אומרת אם החסר דומה או מנוגד.','לנחש מילה משלך ורק אז לחפש אותה בין האפשרויות.']},
  'en-rs':{area:'en',name:'ניסוח מחדש',ic:'⇄',t:'en.rs',d:()=>`משפט וארבעה ניסוחים. בוחרים את זה ששומר על המשמעות. ${RESTATE.length} משפטים במאגר.`,
   modes:()=>[['run:en.rs','תרגול','10 משפטים, הסבר אחרי כל תשובה'],['sprint:en.rs','ספרינט',SPR(8)]],
   tips:['לפסול תשובות שמוסיפות מידע שלא היה במשפט.','לשים לב למילים מוחלטות: all, never, always.','הכיוון חשוב: מי גרם למה.']},
  'en-rc':{area:'en',name:'הבנת הנקרא',ic:'¶',t:'en.rc',d:()=>`קטע אקדמי קצר וארבע שאלות. ${PASSAGES.length} קטעים במאגר.`,
-  modes:()=>[['run:en.rc','קטע אחד','4 שאלות, הסבר אחרי כל תשובה'],['run:en.rc2','שני קטעים','8 שאלות ברצף'],['sprint:en.rc','קטע על זמן','4 שאלות ב־6 דקות, משוב בסוף']],
+  modes:()=>[['run:en.rc','תרגול','קטע ו־4 שאלות, הסבר אחרי כל תשובה'],['sprint:en.rc','קטע על זמן','4 שאלות ב־6 דקות, משוב בסוף']],
   tips:['לקרוא קודם את השאלות ואחר כך את הקטע.','התשובה כמעט תמיד כתובה בקטע, במילים אחרות.','בשאלת "רעיון מרכזי" נכונה התשובה שמכסה את כל הקטע, לא פסקה אחת.']},
  'en-ls':{area:'en',name:'האזנה',ic:'◉',t:'en.ls',d:()=>`קטעי שמע קצרים עם שאלות, כמו בפרקים החדשים של האמירנט. ${LISTEN.length} קטעים.`,
-  modes:()=>[['run:en.ls','שני קטעי שמע','4 שאלות. אפשר להשמיע שוב, והתמליל נפתח אחרי שעונים'],['run:en.listen','שמיעת מילים','שומעים מילה בודדת ובוחרים פירוש']],
+  modes:()=>[['run:en.ls','תרגול','שני קטעי שמע, 4 שאלות. אפשר להשמיע שוב, והתמליל נפתח אחרי שעונים']],
   tips:['לקרוא את השאלה לפני ההשמעה.','בהשמעה הראשונה מבינים את הכללי, בשנייה מחפשים פרטים.','מצב "לאט" מצוין להתחלה.']},
  'v-an':{area:'v',name:'אנלוגיות',ic:'≈',t:'v.an',d:()=>`זוג מילים וארבעה זוגות. מוצאים את הזוג עם אותו יחס. ${ANALOGIES.length} שאלות במאגר.`,
   modes:()=>[['run:v.an','תרגול','10 שאלות, הכלל מוסבר אחרי כל תשובה'],['sprint:v.an','ספרינט',SPR(10)]],
   tips:['לנסח משפט שמחבר את שתי המילים ("סופר יוצר ספר").','להציב את אותו משפט בכל תשובה.','אם שתיים מתאימות, לחדד את המשפט.','הסדר חשוב: א׳ : ב׳, לא ב׳ : א׳.']},
  'v-lg':{area:'v',name:'היסק לוגי',ic:'∴',t:'v.lg',d:()=>'מה בהכרח נכון, סדרים, גילים, ימים וקבוצות. חלק מהשאלות נוצרות מחדש בכל פעם.',
-  modes:()=>[['run:v.lg','תרגול','10 שאלות: חצי מהמאגר וחצי חדשות'],['run:v.lggen','סדרים, גילים וקבוצות','10 שאלות שנוצרות מחדש'],['sprint:v.lg','ספרינט',SPR(10)]],
+  modes:()=>[['run:v.lg','תרגול','10 שאלות, הסבר אחרי כל תשובה'],['sprint:v.lg','ספרינט',SPR(10)]],
   tips:['"אם א׳ אז ב׳" לא אומר "אם ב׳ אז א׳".','"רק מי ש..." הוא תנאי הכרחי.','בשאלות סדר: לצייר קו ולסמן עליו את השמות.','בקבוצות: סה״כ = א׳ + ב׳ − שניהם + אף אחד.']},
- 'v-hw':{area:'v',name:'מילים בעברית',ic:'א',t:'v.hw',d:()=>`${HEB_WORDS.length} מילים גבוהות מהסוג שמופיע בפרק המילולי.`,
-  modes:()=>[['run:v.hw','תרגול','10 מילים, בוחרים פירוש'],['sprint:v.hw','ספרינט',SPR(12)]],
+ 'v-hw':{area:'v',name:'אוצר מילים בעברית',ic:'א',t:'v.hw',d:()=>`${HEB_WORDS.length} מילים גבוהות. אין עליהן שאלות נפרדות בבחינה, אבל הן מופיעות באנלוגיות ובקטעים.`,
+  modes:()=>[['run:v.hw','תרגול','10 מילים, בוחרים פירוש']],
   tips:['לפרק מילה לשורש: להניא (נ־ו־א) קשור ל"לא".','מילים לועזיות באות בזוגות מבלבלים (אפתיה ואמפתיה). כדאי ללמוד אותן יחד.']}
 };
-QT.forEach(t=>{SUBS['q-'+t.k]={area:'q',name:t.n,ic:t.n[0],t:'q.'+t.k,d:()=>'השאלות נוצרות מחדש בכל פעם, אז אפשר לתרגל בלי סוף.',theory:t.th,modes:()=>[['run:q.'+t.k,'תרגול','10 שאלות, פתרון מלא אחרי כל תשובה'],['run5:q.'+t.k,'חימום מהיר','5 שאלות'],['sprint:q.'+t.k,'ספרינט',SPR(10)]]}});
+QT.forEach(t=>{SUBS['q-'+t.k]={area:'q',name:t.n,ic:t.n[0],t:'q.'+t.k,d:()=>'השאלות נוצרות מחדש בכל פעם, אז אפשר לתרגל בלי סוף.',theory:t.th,modes:()=>[['run:q.'+t.k,'תרגול','10 שאלות, פתרון מלא אחרי כל תשובה'],['sprint:q.'+t.k,'ספרינט',SPR(10)]]}});
 const modeBtn=(a,t,d,tag='‹')=>`<button class="mode" data-act="${a}"><b>${t}</b><span>${d}</span><i>${tag}</i></button>`;
 function subView(id){const s=SUBS[id];const back={en:'amirnet',q:'quant',v:'verbal'}[s.area];const a=acc(s.t);
  return `<div class="top"><div><h1>${s.name}</h1><div class="mute">${s.d()}</div></div><button class="iconbtn" data-go="${back}" aria-label="חזרה">→</button></div>
@@ -321,12 +322,12 @@ function areaView(ar,title,intro,extra){const subs=Object.entries(SUBS).filter((
  <h3 style="margin:4px 0 10px">נושאים</h3><div class="grid">${subs.map(([id,s],i)=>tile(['c1','c2','c3'][i%3],s.ic,s.name,accTxt(s.t),'go:'+id)).join('')}</div>${extra||''}`}
 function weakList(pre){const xs=Object.keys(S.topics).filter(k=>k.startsWith(pre)&&S.topics[k].n>=5).map(k=>[k,acc(k)]).sort((a,b)=>a[1]-b[1]).slice(0,4);return xs.length?xs.map(([k,a])=>`<div style="margin:10px 0"><div class="row" style="justify-content:space-between"><span>${TOPN[k]}</span><b>${a}%</b></div><div class="bar"><div style="width:${a}%;background:${a<60?'var(--coral)':'var(--teal)'}"></div></div></div>`).join(''):'<p class="mute">אחרי 5 שאלות בנושא הוא יופיע כאן.</p>'}
 V.amirnet=()=>areaView('en','אמירנט','ממוחשב ואדפטיבי, עד 50 דקות. כל נושא פותח עמוד עם כמה סוגי תרגול.',
- `<h3 style="margin:18px 0 10px">תרגול משולב</h3><div class="modes">${modeBtn('run:en.mix','אנגלית מעורבת','10 שאלות: 4 מילים, 3 השלמת משפטים, 3 ניסוח מחדש')}${modeBtn('sim:en','סימולציית אמירנט','18 שאלות ב־25 דקות, עם הערכת ציון')}</div>`);
+ `<h3 style="margin:18px 0 10px">תרגול משולב</h3><div class="modes">${modeBtn('run:en.mix','אנגלית מעורבת','10 שאלות: 5 השלמת משפטים ו־5 ניסוח מחדש')}${modeBtn('sim:en','סימולציית אמירנט','18 שאלות ב־25 דקות, עם הערכת ציון')}</div>`);
 V.quant=()=>areaView('q','חשיבה כמותית','שני פרקים בבחינה. בכל נושא יש דף נוסחאות, והשאלות נוצרות מחדש בכל פעם.',
  `<h3 style="margin:18px 0 10px">תרגול משולב</h3><div class="modes">${modeBtn('run:q.mix','כמותי מעורב','10 שאלות, כל אחת מנושא אחר')}${modeBtn('sim:psy','סימולציית פסיכומטרי','20 כמותי ו־20 מילולי ב־40 דקות')}</div>
  <div class="card" style="margin-top:14px"><h3>הנושאים הכי חלשים שלך</h3>${weakList('q.')}</div>`);
 V.verbal=()=>areaView('v','חשיבה מילולית','שני פרקים בבחינה (23 שאלות ו־20 דקות לפרק) ומטלת כתיבה.',
- `<h3 style="margin:18px 0 10px">תרגול משולב</h3><div class="modes">${modeBtn('run:v.mix','מילולי מעורב','10 שאלות: 4 אנלוגיות, 3 היסק לוגי, 3 מילים בעברית')}</div>
+ `<h3 style="margin:18px 0 10px">תרגול משולב</h3><div class="modes">${modeBtn('run:v.mix','מילולי מעורב','10 שאלות: 5 אנלוגיות ו־5 היסק לוגי')}</div>
  <div class="card" style="margin-top:14px"><h3>מטלת הכתיבה</h3><ul class="small"><li>30 דקות לחיבור טיעוני על נושא שמוצג.</li><li>מבנה: פתיחה עם עמדה ברורה, שתי פסקאות נימוק, התייחסות לטענה הנגדית, סיכום.</li><li>שתי דקות תכנון חוסכות עשר דקות של בלגן.</li></ul></div>`);
 function weakTopic(a){return Object.keys(S.topics).filter(k=>k.startsWith(a+'.')&&S.topics[k].n>=5).sort((x,y)=>acc(x)-acc(y))[0]}
 function suggestions(){
@@ -367,11 +368,11 @@ V.home=()=>{
   <h3 style="margin:18px 0 10px">הנושאים</h3><div class="grid">
    ${area('amirnet','c1','Aa','אמירנט (אנגלית)','אוצר מילים · השלמת משפטים · ניסוח מחדש · הבנת הנקרא · האזנה','en')}
    ${area('quant','c2','∑','חשיבה כמותית',`${QT.length} נושאים: אחוזים, משוואות, גאומטריה, הסתברות ועוד`,'q')}
-   ${area('verbal','c3','א','חשיבה מילולית','אנלוגיות · היסק לוגי · מילים בעברית · מטלת כתיבה','v')}
+   ${area('verbal','c3','א','חשיבה מילולית','אנלוגיות · היסק לוגי · אוצר מילים · מטלת כתיבה','v')}
    <button class="tile c1" data-act="go:tests"><div><i>⏱</i><b>מבחנים וסימולציות</b></div><span>סימולציות עם הערכת ציון, ומבחן עצמי לפי תחום</span><span style="color:var(--ink);font-weight:500">${S.sims.length} מבחנים עד עכשיו</span></button>
   </div>
   <h3 style="margin:18px 0 10px">תרגולים משולבים</h3><div class="modes">
-   ${modeBtn('run:quick','תרגול מהיר','10 שאלות: 4 מילים, 2 השלמת משפטים, 2 כמותי, 2 מילולי')}
+   ${modeBtn('run:quick','תרגול מהיר','10 שאלות: 3 השלמת משפטים, 2 ניסוח מחדש, 3 כמותי, 2 מילולי')}
    ${modeBtn('flash','כרטיסיות מילים',dn?`${dn} מילים לחזרה ועוד מילים חדשות`:`${S.newPerDay} מילים חדשות להיום`)}
   </div>
   <div class="card" style="margin-top:14px"><div class="row" style="justify-content:space-between"><h3>הערכת ציון עדכנית</h3><span class="small mute">לפי 3 הסימולציות האחרונות</span></div>
@@ -456,7 +457,7 @@ function drawSes(){
   h+=qCard(q,s.i,showAns,ch);
   if(s.mode==='practice'){if(showAns)h+=`<button class="btn wide" data-act="next">${s.i<n-1?'הבא':'לסיכום'}</button>`}
   else h+=`<div class="row"><button class="btn ghost" data-act="prev" ${s.i?'':'disabled'} style="flex:1">הקודם</button>${s.i<n-1?`<button class="btn" data-act="next" style="flex:1">הבא</button>`:`<button class="btn sun" data-act="submit" style="flex:1">הגשה</button>`}</div>${s.i<n-1?`<button class="btn ghost wide" data-act="submit" style="margin-top:10px">הגשת המבחן</button>`:''}`;
-  $('#app').innerHTML=h;tick();if(q.inp&&!showAns){const i=$('#spin');if(i)i.focus()}
+  $('#app').innerHTML=h;if(SES.lastI!==s.i){SES.lastI=s.i;enter()}tick();if(q.inp&&!showAns){const i=$('#spin');if(i)i.focus()}
   if(S.autoSay&&!showAns&&(q.listenWord||q.wordSay))setTimeout(()=>say(q.listenWord||q.wordSay),250);
 }
 function answer(j){
@@ -494,20 +495,23 @@ function startFlash(unit){
 }
 function drawFlash(){
   if(FC.i>=FC.ids.length){$('#app').innerHTML=`<div class="card" style="text-align:center"><img src="${proudImg()}" alt="" style="width:150px;aspect-ratio:1;border-radius:50%;object-fit:cover;border:5px solid var(--sun)"><h2 style="margin:12px 0">סיימת את הכרטיסיות!</h2><p><b>עברת על ${FC.ids.length-FC.again.size} מילים</b></p><div class="row" style="justify-content:center"><span class="pill">ידעת: ${FC.ids.length-2*FC.again.size}</span><span class="pill" style="background:var(--coral2);color:var(--coral)">לא ידעת: ${FC.again.size}</span></div><p class="small mute">${FC.again.size?'המילים שלא ידעת יחזרו בסבב הכרטיסיות הבא, עד שיישבו טוב.':'כל המילים יחזרו בעוד כמה ימים, לחיזוק.'}</p><p>${esc(lineOf('proud'))}</p><button class="btn" data-act="home">לדף הבית</button></div>`;FC=null;celebrate();return}
-  const w=WID[FC.ids[FC.i]],r=S.words[w.id];
+  const w=WID[FC.ids[FC.i]],r=S.words[w.id];FC.flip=false;
   $('#app').innerHTML=`<div class="sbar"><button class="iconbtn" data-act="quit" aria-label="יציאה">✕</button><div style="flex:1"><b>כרטיסיות</b><div class="bar" style="height:8px;margin-top:4px"><div style="width:${FC.i/FC.ids.length*100}%"></div></div></div><span class="small mute">${FC.i+1}/${FC.ids.length}</span></div>
-  <div class="card flash"><span class="pill">${r?'חזרה':'מילה חדשה'} · ${POS[w.p]}</span><div class="w">${esc(w.w)}</div>${sayBtn(w.w,' השמעה')}
-  ${FC.flip?`<div style="font-size:26px;font-weight:700">${esc(w.h)}</div><div class="en">${exHTML(w.e)}</div>${sayBtn(exPlain(w.e),' המשפט')}`:`<button class="btn alt" data-act="flip" style="margin-top:10px">הצגת הפירוש</button>`}</div>
-  ${FC.flip?`<div class="row"><button class="btn ghost" data-act="fc0" style="flex:1">לא ידעתי</button><button class="btn" data-act="fc1" style="flex:1">ידעתי</button></div>`:''}`;
+  <div class="fc-wrap"><div class="fc" id="fcard" data-act="flip" role="button" tabindex="0" aria-label="הפיכת הכרטיסייה">
+   <div class="face front"><span class="pill">${r?'חזרה':'מילה חדשה'} · ${POS[w.p]}</span><div class="w">${esc(w.w)}</div>${sayBtn(w.w,' השמעה')}<div class="tap">הקישי על הכרטיסייה לפירוש</div></div>
+   <div class="face back"><div class="en mute" style="font-weight:700;font-size:20px">${esc(w.w)}</div><div class="h">${esc(w.h)}</div><div class="en ex">${exHTML(w.e)}</div>${sayBtn(exPlain(w.e),' המשפט')}</div>
+  </div></div>
+  <div class="fcbtns" id="fcbtns"><button class="btn ghost" data-act="fc0" style="flex:1">לא ידעתי</button><button class="btn" data-act="fc1" style="flex:1">ידעתי</button></div>`;
   if(S.autoSay&&!FC.flip)setTimeout(()=>say(w.w),200);
 }
-function fcGrade(ok){const id=FC.ids[FC.i];if(!FC.again.has(id)){grade(id,ok);record(null,ok)}if(ok)FC.ok++;else{FC.bad++;if(!FC.again.has(id)){FC.again.add(id);FC.ids.push(id)}}FC.i++;FC.flip=false;drawFlash();celebrate()}
+function fcGrade(ok){if(!FC.flip)return;const id=FC.ids[FC.i];if(!FC.again.has(id)){grade(id,ok);record(null,ok)}if(ok)FC.ok++;else{FC.bad++;if(!FC.again.has(id)){FC.again.add(id);FC.ids.push(id)}}FC.i++;FC.flip=false;drawFlash();celebrate()}
 
 /* ---------- routing & events ---------- */
+function enter(){const a=$('#app');a.classList.remove('enter');void a.offsetWidth;a.classList.add('enter')}
 function route(){
   document.querySelectorAll('.modal').forEach(m=>m.remove());endSes();FC=null;const h=(location.hash||'#home').slice(1);
   let html;if(SUBS[h])html=subView(h);else html=(V[h]||V.home)();
-  $('#app').innerHTML=html;drawNav(h);
+  $('#app').innerHTML=html;drawNav(h);enter();
   if(h==='words')drawWords();
   if(h==='settings'){const a=$('#calLink');if(a)a.href=calURL()}
 }
@@ -529,7 +533,7 @@ document.addEventListener('click',e=>{
   if(a.startsWith('go:'))return go(a.slice(3));
   if(a==='flash')return startFlash();
   if(a.startsWith('flashu:'))return startFlash(+a.slice(7));
-  if(a==='flip'){FC.flip=true;return drawFlash()}
+  if(a==='flip'){if(!FC)return;FC.flip=!FC.flip;$('#fcard').classList.toggle('on',FC.flip);if(FC.flip)$('#fcbtns').classList.add('show');return}
   if(a==='fc0'||a==='fc1')return fcGrade(a==='fc1');
   if(a==='next'){if(SES.i<SES.qs.length-1){SES.i++;drawSes();window.scrollTo(0,0)}else finishPractice();return}
   if(a==='prev'){SES.i--;drawSes();return}
@@ -540,8 +544,8 @@ document.addEventListener('click',e=>{
   if(a==='sim:en'){startSes({title:'סימולציית אמירנט',qs:amirnetSim(),mode:'exam',time:25*60});return}
   if(a==='sim:psy'){startSes({title:'סימולציית פסיכומטרי',qs:psySim(),mode:'exam',time:40*60});return}
   if(a==='selftest'){const ar=$('#stA').value,n=+$('#stN').value,t=$('#stT').checked;let qs;
-    if(ar==='en')qs=shuf([...build('en.vocab',Math.ceil(n*.3)),...build('en.sc',Math.ceil(n*.4)),...shuf(RESTATE).slice(0,Math.ceil(n*.3)).map(rsq)]).slice(0,n);
-    else if(ar==='q')qs=shuf(build('q.mix',n));else if(ar==='v')qs=shuf([...shuf(ANALOGIES).map(anq),...shuf(LOGIC).map(lgq),...shuf(HEB_WORDS).map(hwq)]).slice(0,n);
+    if(ar==='en')qs=shuf([...build('en.sc',Math.ceil(n*.6)),...shuf(RESTATE).slice(0,Math.ceil(n*.4)).map(rsq)]).slice(0,n);
+    else if(ar==='q')qs=shuf(build('q.mix',n));else if(ar==='v')qs=shuf([...shuf(ANALOGIES).map(anq),...shuf(LOGIC).map(lgq),...Array.from({length:6},genLogic)]).slice(0,n);
     else qs=shuf([...build('en.sc',Math.ceil(n/3)),...build('q.mix',Math.ceil(n/3)),...build('v.mix',10).slice(0,Math.ceil(n/3))]).slice(0,n);
     startSes({title:'מבחן עצמי',qs,mode:'exam',time:t?n*60:0});return}
   if(a==='official'&&JM()){toast('במצב יונתן לא נשמרים ציונים');return}
@@ -557,7 +561,7 @@ document.addEventListener('change',e=>{const id=e.target.id;
   if(id==='sJM'){try{localStorage.setItem(JKEY,e.target.checked?'1':'0')}catch(err){}applyJM();toast(e.target.checked?'מצב יונתן פעיל. שום דבר לא נרשם':'מצב יונתן כבוי. התרגול נרשם כרגיל')}
   if(id==='sGoal'){S.goal=+e.target.value;save()}if(id==='sExam'){S.exam=e.target.value;save()}if(id==='sSay'){S.autoSay=e.target.checked;save()}if(id==='sRate'){S.rate=+e.target.value;save()}
   if(id==='sRem'){S.remind=e.target.value||'20:00';save();$('#calLink').href=calURL()}});
-document.addEventListener('keydown',e=>{if(!SES||SES.done)return;if(e.target.id==='spin'){if(e.key==='Enter'){e.preventDefault();doChk()}return}if(e.target.tagName==='INPUT')return;if(/^[1-4]$/.test(e.key))answer(+e.key-1);else if(e.key==='Enter'&&SES.mode==='practice'&&SES.ans[SES.i]!==null){const nb=document.querySelector('[data-act=next]');if(nb)nb.click()}});
+document.addEventListener('keydown',e=>{if(FC&&!SES&&e.target.tagName!=='INPUT'){if(e.key===' '||e.key==='Enter'){e.preventDefault();const c=$('#fcard');if(c)c.click()}else if(FC.flip&&(e.key==='ArrowLeft'||e.key==='1'))fcGrade(false);else if(FC.flip&&(e.key==='ArrowRight'||e.key==='2'))fcGrade(true);return}if(!SES||SES.done)return;if(e.target.id==='spin'){if(e.key==='Enter'){e.preventDefault();doChk()}return}if(e.target.tagName==='INPUT')return;if(/^[1-4]$/.test(e.key))answer(+e.key-1);else if(e.key==='Enter'&&SES.mode==='practice'&&SES.ans[SES.i]!==null){const nb=document.querySelector('[data-act=next]');if(nb)nb.click()}});
 window.addEventListener('hashchange',route);
-applyJM();route();pull();
+if(migrate())save();applyJM();route();pull();
 }

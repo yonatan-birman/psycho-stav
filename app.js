@@ -41,6 +41,10 @@ let pendingCele=false;
 const JKEY='stav-psy-jmode';
 const JM=()=>{try{return localStorage.getItem(JKEY)==='1'}catch(e){return false}};
 function applyJM(){let b=document.getElementById('jbadge');if(!b){b=document.createElement('div');b.id='jbadge';b.textContent='מצב יונתן · שום דבר לא נרשם';document.body.appendChild(b)}document.body.classList.toggle('jmode',JM())}
+/* Color theme: per device, saved in localStorage; 'auto' follows the phone's light/dark setting. */
+const THEMES=[['auto','אוטומטי','#fff6f0','#1a1312'],['light','בהיר','#ffffff','#ff5a4e'],['dark','כהה','#1a1312','#ff5a4e'],['pink','ורוד','#fff0f5','#e84a86']];
+const curTheme=()=>{try{return localStorage.getItem('stav-psy-theme')||'auto'}catch(e){return 'auto'}};
+function applyTheme(t){const r=document.documentElement;if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='pink'?'#e84a86':t==='dark'?'#1a1312':'#ff5a4e'}
 /* While a practice or flashcard round is open, answers wait in PEND and are counted only when the round is finished. */
 let PEND=null;
 function flushPend(){const p=PEND||[];PEND=null;p.forEach(([t,o])=>record(t,o));return p.length}
@@ -342,7 +346,7 @@ function suggestions(){
  const t=dkey(),out=[],seen=new Set(),add=x=>{if(!seen.has(x.act)&&out.length<3){seen.add(x.act);out.push(x)}};
  const tot=Object.values(S.days).reduce((a,d)=>a+d.q,0);
  const wk={en:0,q:0,v:0};let wt=0;for(let i=0;i<7;i++){const d=S.days[addD(t,-i)];if(d&&d.a)for(const k in d.a){wk[k]=(wk[k]||0)+d.a[k];wt+=d.a[k]}}
- const QK='10 שאלות: 4 מילים, 2 השלמת משפטים, 2 כמותי, 2 מילולי',P=n=>/^תרגול/.test(n)?n:'תרגול '+n;
+ const QK='10 שאלות: 3 השלמת משפטים, 2 ניסוח מחדש, 3 כמותי, 2 מילולי',P=n=>/^תרגול/.test(n)?n:'תרגול '+n;
  if(!tot){add({t:'תרגול כרטיסיות אנגלית: מילות קישור',b:'יחידת מילות הקישור',act:'flashu:0'});add({t:'תרגול מהיר מכל התחומים',b:QK,act:'run:quick'});add({t:'תרגול כמותי: אחוזים',b:'עמוד הנושא, עם דף נוסחאות',act:'go:q-pct'});return out}
  const dn=due().length;
  if(dn>=5)add({t:'תרגול כרטיסיות אנגלית',b:`${dn} מילים לחזרה ועד ${S.newPerDay} מילים חדשות`,act:'flash'});
@@ -425,6 +429,7 @@ V.settings=()=>`<div class="top"><h1>הגדרות</h1><button class="iconbtn" da
   <label><input type="checkbox" id="sSay" ${S.autoSay?'checked':''} style="width:auto;min-height:0"> הקראה אוטומטית של מילים באנגלית</label>
   <label for="sRate">מהירות הקראה</label><select id="sRate">${[[0.7,'איטית'],[0.9,'רגילה'],[1.05,'מהירה']].map(([v,l])=>`<option value="${v}" ${v===S.rate?'selected':''}>${l}</option>`).join('')}</select>
   <div style="margin-top:10px">${sayBtn('Hello Stav, ready to study?',' בדיקת הקראה')}</div><p class="small mute" style="margin-top:8px">באייפון ההקראה לא נשמעת כשהמכשיר במצב שקט. אם לא שומעים כלום, כדאי לבדוק את מתג השקט ואת עוצמת הקול.</p></div>
+  <div class="card"><h3>ערכת צבעים</h3><div class="themes">${THEMES.map(([k,l,a,b])=>`<button class="thm ${curTheme()===k?'on':''}" data-theme-set="${k}"><span class="sw" style="background:linear-gradient(135deg,${a} 50%,${b} 50%)"></span>${l}</button>`).join('')}</div></div>
   <div class="card"><label class="row" style="justify-content:space-between;flex-wrap:nowrap;margin:0;font-weight:400"><span><b>מצב יונתן</b><br><span class="small mute">תרגול בלי שום דבר יירשם: לא רצף, לא מילים, לא דיוק בנושאים ולא מבחנים. חל רק על המכשיר הזה.</span></span><input type="checkbox" id="sJM" ${JM()?'checked':''} style="width:28px;height:28px;min-height:0;flex:none;accent-color:var(--coral)"></label></div>
   <div class="card"><h3>שמירה בשרת</h3><p class="small" id="syncSt">${syncTxt()}</p>${SYNC?'<button class="btn alt" data-act="syncnow">סנכרון עכשיו</button>':''}</div>
   <div class="card"><h3>גיבוי ידני</h3><p class="small mute">${SYNC?'לא חובה, השרת שומר הכול. שימושי אם רוצים עותק נוסף.':'כדי לעבור למכשיר אחר: מעתיקים את הקוד ומדביקים שם.'}</p>
@@ -528,6 +533,7 @@ let lastRun=null;
 function run(kind,n=10){if(kind==='en.hard'&&!W.some(w=>(S.words[w.id]||{}).bad>0)){toast('עוד אין מילים קשות. מילים שתטעי בהן יופיעו כאן');return}lastRun=[kind,n];if(!JM()){S.last=kind;save()}startSes({title:RUNT[kind]||'תרגול',qs:build(kind,n),mode:'practice'})}
 function sprint(kind){const n={'en.sc':12,'en.rs':8,'v.hw':12}[kind]||10;const qs=build(kind,n);startSes({title:'ספרינט · '+(RUNT[kind]||''),qs,mode:'exam',time:kind==='en.rc'?360:Math.round(qs.length*45),sprint:true})}
 document.addEventListener('click',e=>{
+  const th=e.target.closest('[data-theme-set]');if(th){const t=th.dataset.themeSet;try{localStorage.setItem('stav-psy-theme',t)}catch(err){}applyTheme(t);document.querySelectorAll('.thm').forEach(x=>x.classList.toggle('on',x===th));return}
   const sb=e.target.closest('[data-say]');if(sb){say(sb.dataset.say,sb.dataset.rate?+sb.dataset.rate:undefined);return}
   const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
   const o=e.target.closest('[data-opt]');if(o&&SES&&!SES.done){answer(+o.dataset.opt);return}
@@ -574,5 +580,5 @@ window.addEventListener('hashchange',route);
 /* no zoom: Safari ignores user-scalable, so block pinch gestures too */
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
-if(migrate())save();applyJM();route();pull();
+applyTheme(curTheme());if(migrate())save();applyJM();route();pull();
 }

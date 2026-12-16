@@ -27,10 +27,14 @@ const sURL=()=>SYNC.url.replace(/\/+$/,'')+'/rest/v1/progress';
 function migrate(){if(!S.m1){S.autoSay=false;S.m1=1;return true}return false}
 function save(){S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(SYNC){dirty=true;clearTimeout(pushT);pushT=setTimeout(push,1200)}}
 async function push(keep){if(!SYNC||!dirty||!pulled)return;dirty=false;try{const r=await fetch(sURL(),{method:'POST',keepalive:!!keep,headers:Object.assign(sHead(),{Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id:'stav',data:S,updated_at:new Date(S.updated||Date.now()).toISOString()})});if(!r.ok)throw r.status;setSync('ok')}catch(e){dirty=true;setSync('err')}}
+/* Settings carry their own change time, so a device with older progress can never bring back an older setting. */
+const SETK=['goal','exam','autoSay','rate'];
+function stampSet(k){S.setAt=Object.assign({},S.setAt);S.setAt[k]=Date.now()}
+function mergeSettings(dst,src){let ch=false;const sa=src.setAt||{};dst.setAt=Object.assign({},dst.setAt);for(const k of SETK){if((sa[k]||0)>(dst.setAt[k]||0)){dst[k]=src[k];dst.setAt[k]=sa[k];ch=true}}const td=dst.days&&dst.days[dkey()];if(td&&td.g!==dst.goal&&(dst.setAt.goal||0)>0){td.g=dst.goal}return ch}
 async function pull(){if(!SYNC)return;try{const r=await fetch(sURL()+'?id=eq.stav&select=data',{headers:sHead()});if(!r.ok)throw r.status;const rows=await r.json(),rem=rows[0]&&rows[0].data;
   const base=pulled?(S.updated||0):loadStamp;pulled=true;
-  if(rem&&(rem.updated||0)>base){S=Object.assign({},DEF,rem);dirty=false;if(migrate())save();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(!SES&&!FC)route()}
-  else if(!rem||(S.updated||0)>(rem.updated||0)){dirty=true;await push()}
+  if(rem&&(rem.updated||0)>base){const loc=S;S=Object.assign({},DEF,rem);dirty=false;if(mergeSettings(S,loc)){dirty=true;S.updated=Date.now()}if(migrate())save();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(dirty)await push();if(!SES&&!FC)route()}
+  else if(!rem||(S.updated||0)>(rem.updated||0)){if(rem&&mergeSettings(S,rem)&&!SES&&!FC)route();dirty=true;await push()}
   setSync('ok')}catch(e){setSync('err')}}
 function setSync(x){syncSt={s:x,at:Date.now()};const el=document.getElementById('syncSt');if(el)el.textContent=syncTxt()}
 const syncTxt=()=>({off:'השרת לא מוגדר. ההתקדמות נשמרת רק בדפדפן הזה.',connecting:'מתחבר לשרת...',ok:`מסונכרן עם השרת · ${new Date(syncSt.at).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})}`,err:'אין חיבור לשרת כרגע. ההתקדמות נשמרת במכשיר ותעלה כשהחיבור יחזור.'})[syncSt.s];
@@ -575,7 +579,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{if(e.target.id==='wsearch'){wf.q=e.target.value;drawWords()}});
 document.addEventListener('change',e=>{const id=e.target.id;
   if(id==='sJM'){try{localStorage.setItem(JKEY,e.target.checked?'1':'0')}catch(err){}applyJM();toast(e.target.checked?'מצב יונתן פעיל. שום דבר לא נרשם':'מצב יונתן כבוי. התרגול נרשם כרגיל')}
-  if(id==='sGoal'){S.goal=+e.target.value;save()}if(id==='sExam'){S.exam=e.target.value;save()}if(id==='sSay'){S.autoSay=e.target.checked;save()}if(id==='sRate'){S.rate=+e.target.value;save()}
+  if(id==='sGoal'){S.goal=+e.target.value;stampSet('goal');const td=S.days[dkey()];if(td)td.g=S.goal;save();toast(`היעד היומי: ${S.goal} תרגולים. נשאר כך עד שמשנים`)}if(id==='sExam'){S.exam=e.target.value;stampSet('exam');save()}if(id==='sSay'){S.autoSay=e.target.checked;stampSet('autoSay');save()}if(id==='sRate'){S.rate=+e.target.value;stampSet('rate');save()}
   if(id==='sRem'){S.remind=e.target.value||'20:00';save();$('#calLink').href=calURL()}});
 document.addEventListener('keydown',e=>{if(FC&&!SES&&e.target.tagName!=='INPUT'){if(e.key===' '||e.key==='Enter'){e.preventDefault();const c=$('#fcard');if(c)c.click()}else if(FC.flip&&(e.key==='ArrowLeft'||e.key==='1'))fcGrade(false);else if(FC.flip&&(e.key==='ArrowRight'||e.key==='2'))fcGrade(true);return}if(!SES||SES.done)return;if(e.target.id==='spin'){if(e.key==='Enter'){e.preventDefault();doChk()}return}if(e.target.tagName==='INPUT')return;if(/^[1-4]$/.test(e.key))answer(+e.key-1);else if(e.key==='Enter'&&SES.mode==='practice'&&SES.ans[SES.i]!==null){const nb=document.querySelector('[data-act=next]');if(nb)nb.click()}});
 window.addEventListener('hashchange',route);

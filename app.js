@@ -41,7 +41,10 @@ let pendingCele=false;
 const JKEY='stav-psy-jmode';
 const JM=()=>{try{return localStorage.getItem(JKEY)==='1'}catch(e){return false}};
 function applyJM(){let b=document.getElementById('jbadge');if(!b){b=document.createElement('div');b.id='jbadge';b.textContent='מצב יונתן · שום דבר לא נרשם';document.body.appendChild(b)}document.body.classList.toggle('jmode',JM())}
-function record(topic,ok){if(JM())return;
+/* While a practice or flashcard round is open, answers wait in PEND and are counted only when the round is finished. */
+let PEND=null;
+function flushPend(){const p=PEND||[];PEND=null;p.forEach(([t,o])=>record(t,o));return p.length}
+function record(topic,ok){if(PEND){PEND.push([topic,ok]);return}if(JM())return;
   const t=dkey();const d=S.days[t]||(S.days[t]={q:0,c:0});
   d.q++;if(ok)d.c++;d.g=S.goal;const ar=topic?topic.split('.')[0]:'en';d.a=d.a||{};d.a[ar]=(d.a[ar]||0)+1;
   if(topic){const o=S.topics[topic]||(S.topics[topic]={n:0,c:0});o.n++;if(ok)o.c++}
@@ -434,7 +437,7 @@ function calURL(){const [h,m]=S.remind.split(':').map(Number);const d=new Date()
 
 /* ---------- session runner ---------- */
 let SES=null,TMR=null;
-function startSes(o){SES=Object.assign({i:0,ans:Array(o.qs.length).fill(null),done:false,t0:Date.now()},o);if(!SES.qs.length){toast('אין שאלות כרגע');SES=null;return}
+function startSes(o){PEND=o.mode==='practice'?[]:null;SES=Object.assign({i:0,ans:Array(o.qs.length).fill(null),done:false,t0:Date.now()},o);if(!SES.qs.length){toast('אין שאלות כרגע');SES=null;return}
   document.body.classList.add('insession');clearInterval(TMR);
   if(SES.mode==='exam'&&SES.time){SES.end=Date.now()+SES.time*1000;TMR=setInterval(tick,1000)}
   drawSes();window.scrollTo(0,0)}
@@ -470,7 +473,7 @@ function answer(j){
   else{s.ans[s.i]=j;drawSes()}
 }
 function finishPractice(){
-  const s=SES;s.done=true;const c=s.qs.filter((q,i)=>isRight(q,s.ans[i])).length,n=s.ans.filter(a=>a!==null).length;const p=n?c/n:0;
+  const s=SES;s.done=true;flushPend();const c=s.qs.filter((q,i)=>isRight(q,s.ans[i])).length,n=s.ans.filter(a=>a!==null).length;const p=n?c/n:0;
   const k=p>=.7?'proud':p>=.45?'keep':'sad';
   $('#app').innerHTML=`<div class="card" style="text-align:center"><img src="${k==='sad'?IMG.sad:proudImg()}" alt="" style="width:150px;aspect-ratio:1;border-radius:50%;object-fit:cover;border:5px solid var(--sun)"><h2 style="margin:12px 0 4px">${c} מתוך ${n}</h2><p>${esc(k==='proud'?lineOf('proud'):k==='keep'?'לא רע! עוד סבב ויונתן כבר יתחיל לחייך':'יונתן אומר: טעויות זה איך שלומדים. עוד סבב?')}</p>
   <div class="row" style="justify-content:center"><button class="btn" data-act="again">עוד סבב</button><button class="btn ghost" data-act="home">סיום</button></div></div>
@@ -489,17 +492,17 @@ function finishExam(){
   <div class="row"><button class="btn" data-act="home">לדף הבית</button><button class="btn ghost" data-go="tests">למבחנים</button></div>${reviewList(s)}`;
   document.body.classList.remove('insession');drawNav('tests');window.scrollTo(0,0);setTimeout(celebrate,600);
 }
-function endSes(){SES=null;clearInterval(TMR);document.body.classList.remove('insession');try{speechSynthesis.cancel()}catch(e){}}
+function endSes(){PEND=null;SES=null;clearInterval(TMR);document.body.classList.remove('insession');try{speechSynthesis.cancel()}catch(e){}}
 
 /* ---------- flashcards ---------- */
 let FC=null;
-function startFlash(unit){
+function startFlash(unit){PEND=[];
   let ids;if(unit!==undefined)ids=shuf(W.filter(w=>w.u===unit)).map(w=>w.id);
   else{const ds=shuf(due()).map(w=>w.id);const nw=W.filter(w=>!S.words[w.id]).slice(0,S.newPerDay).map(w=>w.id);ids=[...ds.slice(0,30),...nw];if(!ids.length)ids=shuf(W).slice(0,10).map(w=>w.id)}
   FC={ids,i:0,flip:false,ok:0,bad:0,again:new Set()};document.body.classList.add('insession');drawFlash();
 }
 function drawFlash(){
-  if(FC.i>=FC.ids.length){$('#app').innerHTML=`<div class="card" style="text-align:center"><img src="${proudImg()}" alt="" style="width:150px;aspect-ratio:1;border-radius:50%;object-fit:cover;border:5px solid var(--sun)"><h2 style="margin:12px 0">סיימת את הכרטיסיות!</h2><p><b>עברת על ${FC.ids.length-FC.again.size} מילים</b></p><div class="row" style="justify-content:center"><span class="pill">ידעת: ${FC.ids.length-2*FC.again.size}</span><span class="pill" style="background:var(--coral2);color:var(--coral)">לא ידעת: ${FC.again.size}</span></div><p class="small mute">${FC.again.size?'המילים שלא ידעת יחזרו בסבב הכרטיסיות הבא, עד שיישבו טוב.':'כל המילים יחזרו בעוד כמה ימים, לחיזוק.'}</p><p>${esc(lineOf('proud'))}</p><button class="btn" data-act="home">לדף הבית</button></div>`;FC=null;celebrate();return}
+  if(FC.i>=FC.ids.length){flushPend();$('#app').innerHTML=`<div class="card" style="text-align:center"><img src="${proudImg()}" alt="" style="width:150px;aspect-ratio:1;border-radius:50%;object-fit:cover;border:5px solid var(--sun)"><h2 style="margin:12px 0">סיימת את הכרטיסיות!</h2><p><b>עברת על ${FC.ids.length-FC.again.size} מילים</b></p><div class="row" style="justify-content:center"><span class="pill">ידעת: ${FC.ids.length-2*FC.again.size}</span><span class="pill" style="background:var(--coral2);color:var(--coral)">לא ידעת: ${FC.again.size}</span></div><p class="small mute">${FC.again.size?'המילים שלא ידעת יחזרו בסבב הכרטיסיות הבא, עד שיישבו טוב.':'כל המילים יחזרו בעוד כמה ימים, לחיזוק.'}</p><p>${esc(lineOf('proud'))}</p><button class="btn" data-act="home">לדף הבית</button></div>`;FC=null;celebrate();return}
   const w=WID[FC.ids[FC.i]],r=S.words[w.id];FC.flip=false;
   $('#app').innerHTML=`<div class="sbar"><button class="iconbtn" data-act="quit" aria-label="יציאה">✕</button><div style="flex:1"><b>כרטיסיות</b><div class="bar" style="height:8px;margin-top:4px"><div style="width:${FC.i/FC.ids.length*100}%"></div></div></div><span class="small mute">${FC.i+1}/${FC.ids.length}</span></div>
   <div class="fc-wrap"><div class="fc" id="fcard" data-act="flip" role="button" tabindex="0" aria-label="הפיכת הכרטיסייה">
@@ -543,7 +546,7 @@ document.addEventListener('click',e=>{
   if(a==='next'){if(SES.i<SES.qs.length-1){SES.i++;drawSes();window.scrollTo(0,0)}else finishPractice();return}
   if(a==='prev'){SES.i--;drawSes();return}
   if(a==='submit'){const un=SES.ans.filter(x=>x===null).length;if(un){const m=modal(`<h3>להגיש?</h3><p>${un} שאלות בלי תשובה. בבחינה אין קנס על ניחוש, אז עדיף לנחש.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>חזרה למבחן</button><button class="btn" id="doSub">הגשה</button></div>`);m.querySelector('#doSub').onclick=()=>{m.remove();finishExam()}}else finishExam();return}
-  if(a==='quit'){if(FC){go('home');return}if(SES&&SES.mode==='exam'&&!SES.done){const m=modal(`<h3>לצאת מהמבחן?</h3><p>המבחן לא יישמר.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('tests')};return}if(SES&&SES.ans.some(x=>x!==null)&&!SES.done)return finishPractice();go('home');return}
+  if(a==='quit'){if(FC){if(FC.i>0){const m=modal(`<h3>לצאת באמצע?</h3><p>הכרטיסיות של הסבב הזה לא ייכנסו לספירה של היום. מה שלמדת על המילים עצמן נשמר.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('home')};return}go('home');return}if(SES&&SES.mode==='exam'&&!SES.done){const m=modal(`<h3>לצאת מהמבחן?</h3><p>המבחן לא יישמר.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('tests')};return}if(SES&&SES.ans.some(x=>x!==null)&&!SES.done){const m=modal(`<h3>לצאת באמצע?</h3><p>התרגול נספר רק כשמסיימים אותו. אם תצאי עכשיו, השאלות שענית עליהן לא ייכנסו לספירה של היום.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('home')};return}go('home');return}
   if(a==='again'){if(lastRun)run(...lastRun);return}
   if(a==='home')return go('home');
   if(a==='sim:en'){startSes({title:'סימולציית אמירנט',qs:amirnetSim(),mode:'exam',time:25*60});return}

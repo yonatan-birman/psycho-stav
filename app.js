@@ -375,15 +375,15 @@ function suggestions(){
  return out;
 }
 V.home=()=>{
-  const m=mood(),st=streak(),pct=Math.min(100,AREAS.reduce((s,ar)=>s+Math.min(areaN(ar),S.goals[ar]),0)/goalSum(S.goals)*100);
-  let line=lineOf(m.k);if(m.k==='keep'||m.k==='worry'||m.k==='sad')line+=`. עוד ${m.left} תרגולים ליעד`;
+  const m=mood(),st=streak(),gs=goalSum(S.goals),pct=gs?Math.min(100,AREAS.reduce((s,ar)=>s+Math.min(areaN(ar),S.goals[ar]),0)/gs*100):0;
+  let line=lineOf(m.k);if(m.k==='keep'||m.k==='worry'||m.k==='sad')if(m.left)line+=`. עוד ${m.left} תרגולים ליעד`;
   const week=Array.from({length:7},(_,i)=>{const k=addD(dkey(),i-6),d=S.days[k];return`<div><span class="${met(k)?'ok':d&&d.q?'part':''}"></span>${HEDAY[new Date(k+'T12:00').getDay()]}</div>`}).join('');
   const dl=S.exam?Math.ceil((new Date(S.exam+'T09:00')-new Date())/864e5):null;
   const E=aggregate('en'),Q=aggregate('q'),Vv=aggregate('v');
   const ta=(S.days[dkey()]||{}).a||{};const dn=due().length;
-  const area=(go,c,ic,t,subs,ar)=>{const n=ta[ar]||0,g=S.goals[ar];return`<button class="tile ${c}" data-act="go:${go}"><div><i>${ic}</i><b>${t}</b></div><span>${subs}</span><span style="color:${n>=g?'var(--teal)':'var(--ink)'};font-weight:500">${n?`היום: ${n} מתוך ${g}`:`היום: עוד לא · יעד ${g}`}</span></button>`};
+  const area=(go,c,ic,t,subs,ar)=>{const n=ta[ar]||0,g=S.goals[ar];const txt=g?(n?`היום: ${n} מתוך ${g}`:`היום: עוד לא · יעד ${g}`):(n?`היום: ${n}`:'היום: עוד לא · בלי יעד');return`<button class="tile ${c}" data-act="go:${go}"><div><i>${ic}</i><b>${t}</b></div><span>${subs}</span><span style="color:${g&&n>=g?'var(--teal)':'var(--ink)'};font-weight:500">${txt}</span></button>`};
   return `<section class="hero ${m.img===IMG.sad?'sad':''}"><div><div class="streak"><b>${st}</b><span>ימי רצף</span></div><div class="line">${esc(line)}</div>
-  <div class="bar"><div style="width:${pct}%"></div></div><div class="small" style="margin-top:6px">${AREAS.map(ar=>`${AREAN[ar]} ${Math.min(areaN(ar),S.goals[ar])} מתוך ${S.goals[ar]}`).join('<br>')}</div><div class="week">${week}</div></div>
+  <div class="bar"><div style="width:${pct}%"></div></div><div class="small" style="margin-top:6px">${AREAS.map(ar=>S.goals[ar]?`${AREAN[ar]} ${Math.min(areaN(ar),S.goals[ar])} מתוך ${S.goals[ar]}`:`${AREAN[ar]} ${areaN(ar)}`).join('<br>')}</div><div class="week">${week}</div></div>
   <div class="side"><div class="row hicons"><button class="iconbtn" data-go="progress" aria-label="התקדמות">${svg('chart')}</button><button class="iconbtn" data-go="settings" aria-label="הגדרות">${svg('set')}</button><button class="iconbtn" data-act="themes" aria-label="ערכת צבעים">${svg('pal')}</button></div><img src="${m.img}" alt="${m.img===IMG.sad?'יונתן מאוכזב':'יונתן שמח'}"></div></section>
   <div class="card"><h3>מה כדאי עכשיו</h3><div class="modes" style="margin-top:10px">${suggestions().map(x=>modeBtn(x.act,x.t,x.b)).join('')}</div></div>
   ${dl!==null&&dl>=0?`<div class="card row" style="justify-content:space-between"><div><b>${dl} ימים</b> <span class="mute">עד הבחינה</span></div><span class="pill">${dl>60?'יש זמן, אבל כל יום נחשב':dl>14?'שלב הסימולציות':'ישורת אחרונה'}</span></div>`:''}
@@ -422,7 +422,7 @@ V.tests=()=>`<div class="top"><div><h1>מבחנים</h1><div class="mute">תרג
   <label><input type="checkbox" id="stT" checked style="width:auto;min-height:0"> עם טיימר (דקה לשאלה)</label><button class="btn wide alt" data-act="selftest" style="margin-top:8px">להתחיל מבחן</button></div>
   <div class="card"><h3>היסטוריה</h3>${S.sims.length?`<div class="list">${S.sims.slice().reverse().slice(0,12).map(s=>`<div class="it"><div style="flex:1"><b>${esc(s.title)}</b><div class="small mute">${esc(s.d)}</div></div>${Object.entries(s.secs).filter(([,v])=>v.n).map(([a,v])=>`<span class="pill">${{en:'אנג׳',q:'כמ׳',v:'מיל׳'}[a]} ${v.c}/${v.n}</span>`).join(' ')}</div>`).join('')}</div>`:'<p class="mute">עוד לא היו מבחנים.</p>'}</div>`;
 V.progress=()=>{
-  const days=Array.from({length:14},(_,i)=>addD(dkey(),i-13)),mx=Math.max(goalSum(S.goals),...days.map(k=>(S.days[k]||{q:0}).q));
+  const days=Array.from({length:14},(_,i)=>addD(dkey(),i-13)),mx=Math.max(1,goalSum(S.goals),...days.map(k=>(S.days[k]||{q:0}).q));
   const tot=Object.values(S.days).reduce((a,d)=>a+d.q,0);
   return `<div class="top"><h1>ההתקדמות שלך</h1><button class="iconbtn" data-go="home" aria-label="חזרה">→</button></div>
   <div class="grid"><div class="card"><div class="big">${streak()}</div><div class="mute">רצף נוכחי</div></div><div class="card"><div class="big">${bestStreak()}</div><div class="mute">שיא רצף</div></div><div class="card"><div class="big">${tot}</div><div class="mute">תרגולים בסך הכול</div></div><div class="card"><div class="big">${mastered()}</div><div class="mute">מילים נשלטות</div></div></div>
@@ -434,7 +434,7 @@ V.progress=()=>{
 };
 let resetArm=false;
 V.settings=()=>`<div class="top"><h1>הגדרות</h1><button class="iconbtn" data-go="home" aria-label="חזרה">→</button></div>
-  <div class="card"><h3>יעד יומי לכל תחום</h3><p class="small mute">הרצף נשמר ביום שבו מגיעים ליעד בכל שלושת התחומים.</p>${AREAS.map(ar=>{const L=[...new Set([5,10,15,20,25,30,40,50,60,80,100,120,150,200,S.goals[ar]])].sort((a,b)=>a-b);return`<label for="sGoal_${ar}">${AREAN[ar]} (תרגולים)</label><select id="sGoal_${ar}">${L.map(n=>`<option ${n===S.goals[ar]?'selected':''}>${n}</option>`).join('')}</select>`}).join('')}
+  <div class="card"><h3>יעד יומי לכל תחום</h3><p class="small mute">הרצף נשמר ביום שבו מגיעים ליעד בכל שלושת התחומים.</p>${AREAS.map(ar=>{const L=[...new Set([0,5,10,15,20,25,30,40,50,60,80,100,120,150,200,S.goals[ar]])].sort((a,b)=>a-b);return`<label for="sGoal_${ar}">${AREAN[ar]} (תרגולים)</label><select id="sGoal_${ar}">${L.map(n=>`<option value="${n}" ${n===S.goals[ar]?'selected':''}>${n?n:'ללא יעד'}</option>`).join('')}</select>`}).join('')}
   <label for="sExam">תאריך הבחינה (לא חובה)</label><input id="sExam" type="date" value="${esc(S.exam)}">
   <label><input type="checkbox" id="sSay" ${S.autoSay?'checked':''} style="width:auto;min-height:0"> הקראה אוטומטית של מילים באנגלית</label>
   <label for="sRate">מהירות הקראה</label><select id="sRate">${[[0.7,'איטית'],[0.9,'רגילה'],[1.05,'מהירה']].map(([v,l])=>`<option value="${v}" ${v===S.rate?'selected':''}>${l}</option>`).join('')}</select>
@@ -585,7 +585,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{if(e.target.id==='wsearch'){wf.q=e.target.value;drawWords()}});
 document.addEventListener('change',e=>{const id=e.target.id;
   if(id==='sJM'){try{localStorage.setItem(JKEY,e.target.checked?'1':'0')}catch(err){}applyJM();toast(e.target.checked?'מצב יונתן פעיל. שום דבר לא נרשם':'מצב יונתן כבוי. התרגול נרשם כרגיל')}
-  if(id.startsWith('sGoal_')){const ar=id.slice(6);S.goals=Object.assign({},S.goals,{[ar]:+e.target.value});stampSet('goals');const td=S.days[dkey()];if(td)td.G=Object.assign({},S.goals);save();toast(`היעד ל${AREAN[ar]}: ${S.goals[ar]} תרגולים ביום. נשאר כך עד שמשנים`)}if(id==='sExam'){S.exam=e.target.value;stampSet('exam');save()}if(id==='sSay'){S.autoSay=e.target.checked;stampSet('autoSay');save()}if(id==='sRate'){S.rate=+e.target.value;stampSet('rate');save()}
+  if(id.startsWith('sGoal_')){const ar=id.slice(6);S.goals=Object.assign({},S.goals,{[ar]:+e.target.value});stampSet('goals');const td=S.days[dkey()];if(td)td.G=Object.assign({},S.goals);save();toast(S.goals[ar]?`היעד ל${AREAN[ar]}: ${S.goals[ar]} תרגולים ביום. נשאר כך עד שמשנים`:`אין יעד ל${AREAN[ar]}. התרגולים עדיין נספרים`)}if(id==='sExam'){S.exam=e.target.value;stampSet('exam');save()}if(id==='sSay'){S.autoSay=e.target.checked;stampSet('autoSay');save()}if(id==='sRate'){S.rate=+e.target.value;stampSet('rate');save()}
   if(id==='sRem'){S.remind=e.target.value||'20:00';save();$('#calLink').href=calURL()}});
 document.addEventListener('keydown',e=>{if(FC&&!SES&&e.target.tagName!=='INPUT'){if(e.key===' '||e.key==='Enter'){e.preventDefault();const c=$('#fcard');if(c)c.click()}else if(FC.flip&&(e.key==='ArrowLeft'||e.key==='1'))fcGrade(false);else if(FC.flip&&(e.key==='ArrowRight'||e.key==='2'))fcGrade(true);return}if(!SES||SES.done)return;if(e.target.id==='spin'){if(e.key==='Enter'){e.preventDefault();doChk()}return}if(e.target.tagName==='INPUT')return;if(/^[1-4]$/.test(e.key))answer(+e.key-1);else if(e.key==='Enter'&&SES.mode==='practice'&&SES.ans[SES.i]!==null){const nb=document.querySelector('[data-act=next]');if(nb)nb.click()}});
 window.addEventListener('hashchange',route);

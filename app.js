@@ -508,7 +508,7 @@ function finishExam(){
   document.body.classList.remove('insession');drawNav('tests');window.scrollTo(0,0);setTimeout(celebrate,600);
 }
 /* Leaving a practice round keeps the questions already answered in it. Flashcards are not counted when left early. */
-function endSes(){if(SES&&SES.mode==='practice')flushPend();PEND=null;SES=null;clearInterval(TMR);document.body.classList.remove('insession');try{speechSynthesis.cancel()}catch(e){}}
+function endSes(){if(SES&&SES.mode==='exam'&&!SES.done)SES.qs.forEach((q,i)=>{if(SES.ans[i]!==null){record(q.t,isRight(q,SES.ans[i]));if(q.wid)grade(q.wid,isRight(q,SES.ans[i]))}});PEND=null;SES=null;clearInterval(TMR);document.body.classList.remove('insession');try{speechSynthesis.cancel()}catch(e){}}
 
 /* ---------- flashcards ---------- */
 let FC=null;
@@ -564,7 +564,7 @@ document.addEventListener('click',e=>{
   if(a==='next'){if(SES.i<SES.qs.length-1){SES.i++;drawSes();window.scrollTo(0,0)}else finishPractice();return}
   if(a==='prev'){SES.i--;drawSes();return}
   if(a==='submit'){const un=SES.ans.filter(x=>x===null).length;if(un){const m=modal(`<h3>להגיש?</h3><p>${un} שאלות בלי תשובה. בבחינה אין קנס על ניחוש, אז עדיף לנחש.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>חזרה למבחן</button><button class="btn" id="doSub">הגשה</button></div>`);m.querySelector('#doSub').onclick=()=>{m.remove();finishExam()}}else finishExam();return}
-  if(a==='quit'){if(FC){go('home');return}if(SES&&SES.mode==='exam'&&!SES.done){const m=modal(`<h3>לצאת מהמבחן?</h3><p>המבחן לא יישמר.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('tests')};return}if(SES&&SES.ans.some(x=>x!==null)&&!SES.done){const m=modal(`<h3>לצאת באמצע?</h3><p>השאלות שכבר ענית עליהן נספרות ליעד של היום. הסבב עצמו נסגר ולא נשמר כסבב שהושלם.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('home')};return}go('home');return}
+  if(a==='quit'){if(FC){go('home');return}if(SES&&SES.mode==='exam'&&!SES.done){const m=modal(`<h3>לצאת מהמבחן?</h3><p>השאלות שכבר ענית עליהן נספרות ליעד של היום. המבחן עצמו לא יישמר ולא ייכנס להערכת הציון.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('tests')};return}if(SES&&SES.ans.some(x=>x!==null)&&!SES.done){const m=modal(`<h3>לצאת באמצע?</h3><p>השאלות שכבר ענית עליהן נספרות ליעד של היום. הסבב עצמו נסגר ולא נשמר כסבב שהושלם.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('home')};return}go('home');return}
   if(a==='again'){if(lastRun)run(...lastRun);return}
   if(a==='home')return go('home');
   if(a==='sim:en'){startSes({title:'סימולציית אמירנט',qs:amirnetSim(),mode:'exam',time:25*60});return}

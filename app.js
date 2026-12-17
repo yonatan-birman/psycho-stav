@@ -111,6 +111,7 @@ let UNITS=[];
 const POS={v:'verb',n:'noun',adj:'adjective',adv:'adverb',conn:'connector'};
 const W=VOCAB_RAW.trim().split('\n').map((l,i)=>{const[w,p,h,e]=l.split('|');return{id:w,w,p,h,e,u:Math.floor(i/20)}});
 const WID=Object.fromEntries(W.map(w=>[w.id,w]));
+if(window.EX2_RAW)EX2_RAW.trim().split('\n').forEach(l=>{const i=l.indexOf('|'),w=WID[l.slice(0,i)];if(w)w.e2=l.slice(i+1)});
 {const PH={conn:'מילות קישור',v:'פעלים',adj:'תארים',n:'שמות עצם',adv:'תארי פועל'},LT='אבגדהוזחטיכלמנ',cnt={};for(let u=0;u<Math.ceil(W.length/20);u++){const c={};W.filter(w=>w.u===u).forEach(w=>c[w.p]=(c[w.p]||0)+1);const p=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];cnt[p]=(cnt[p]||0)+1;UNITS.push(`${PH[p]} ${LT[cnt[p]-1]}׳`)}}
 const IV=[0,1,2,4,7,14,30];
 function grade(id,ok){if(JM())return;const t=dkey();const r=S.words[id]||{b:0,ok:0,bad:0};if(ok){r.b=Math.min(6,r.b+1);r.ok++;r.d=addD(t,IV[r.b])}else{r.b=0;r.bad++;r.d=t}S.words[id]=r;save()}
@@ -523,7 +524,7 @@ function drawFlash(){
   $('#app').innerHTML=`<div class="sbar"><button class="iconbtn" data-act="quit" aria-label="יציאה">✕</button><div style="flex:1"><b>כרטיסיות</b><div class="bar" style="height:8px;margin-top:4px"><div style="width:${FC.i/FC.ids.length*100}%"></div></div></div><span class="small mute">${FC.i+1}/${FC.ids.length}</span></div>
   <div class="fc-wrap"><div class="fc" id="fcard" data-act="flip" role="button" tabindex="0" aria-label="הפיכת הכרטיסייה">
    <div class="face front"><span class="pill">${r?'חזרה':'מילה חדשה'} · ${POS[w.p]}</span><div class="w">${esc(w.w)}</div>${sayBtn(w.w,' השמעה')}<div class="tap">הקישי על הכרטיסייה לפירוש</div></div>
-   <div class="face back"><div class="en mute" style="font-weight:700;font-size:20px">${esc(w.w)}</div><div class="h">${esc(w.h)}</div><div class="en ex">${exHTML(w.e)}</div>${sayBtn(exPlain(w.e),' המשפט')}</div>
+   <div class="face back"><div class="en mute" style="font-weight:700;font-size:20px">${esc(w.w)}</div><div class="h">${esc(w.h)}</div><div class="en ex">${exHTML(w.e)}</div>${w.e2?`<div class="en ex" style="margin-top:6px">${exHTML(w.e2)}</div>`:''}${sayBtn(exPlain(w.e)+(w.e2?' '+exPlain(w.e2):''),w.e2?' המשפטים':' המשפט')}</div>
   </div></div>
   <div class="fcbtns" id="fcbtns"><button class="btn ghost" data-act="fc0" style="flex:1">לא ידעתי</button><button class="btn" data-act="fc1" style="flex:1">ידעתי</button></div>`;
   if(S.autoSay&&!FC.flip)setTimeout(()=>say(w.w),200);

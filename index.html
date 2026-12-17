@@ -63,6 +63,11 @@ body.insession nav{display:none}
 .hero .line{font-size:clamp(20px,5vw,26px);font-weight:800;line-height:1.2;margin:6px 0 10px}
 .hero .streak{display:flex;align-items:baseline;gap:8px}.hero .streak b{font-size:52px;line-height:1;font-weight:800}
 .hero .bar{background:rgba(255,255,255,.3)}.hero .bar>div{background:var(--sun)}
+.hero .goals{display:grid;gap:9px;margin-top:2px}
+.hero .grow{display:grid;grid-template-columns:1fr auto;gap:3px 10px;align-items:baseline}
+.hero .grow .gn{font-weight:700;font-size:15px}.hero .grow .gv{font-size:14px;opacity:.95}.hero .grow .gv b{font-size:17px;font-weight:800}
+.hero .grow .bar{grid-column:1/-1;height:8px}
+.hero .grow.done .bar>div{background:#fff}
 .week{display:flex;gap:6px;margin-top:12px}.week div{flex:1;text-align:center;font-size:12px}
 .week span{display:block;height:28px;border-radius:9px;background:rgba(255,255,255,.22);margin-bottom:3px}.week span.ok{background:var(--sun)}.week span.part{background:rgba(255,200,61,.5)}
 </style>

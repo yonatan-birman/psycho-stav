@@ -381,11 +381,11 @@ V.home=()=>{
   const week=Array.from({length:7},(_,i)=>{const k=addD(dkey(),i-6),d=S.days[k];return`<div><span class="${met(k)?'ok':d&&d.q?'part':''}"></span>${HEDAY[new Date(k+'T12:00').getDay()]}</div>`}).join('');
   const dl=S.exam?Math.ceil((new Date(S.exam+'T09:00')-new Date())/864e5):null;
   const E=aggregate('en'),Q=aggregate('q'),Vv=aggregate('v');
-  const ta=(S.days[dkey()]||{}).a||{};const dn=due().length;
+  const ta=(S.days[dkey()]||{}).a||{};const dn=due().length;const sg=suggestions().map(x=>x.act);
   const area=(go,c,ic,t,subs,ar)=>{const n=ta[ar]||0,g=S.goals[ar];const txt=g?(n?`היום: ${n} מתוך ${g}`:`היום: עוד לא · יעד ${g}`):(n?`היום: ${n}`:'היום: עוד לא · בלי יעד');return`<button class="tile ${c}" data-act="go:${go}"><div><i>${ic}</i><b>${t}</b></div><span>${subs}</span><span style="color:${g&&n>=g?'var(--teal)':'var(--ink)'};font-weight:500">${txt}</span></button>`};
-  return `<section class="hero ${m.img===IMG.sad?'sad':''}"><div><div class="streak"><b>${st}</b><span>ימי רצף</span></div><div class="line">${esc(line)}</div>
-  <div class="goals">${AREAS.map(ar=>{const g=S.goals[ar],n=areaN(ar);return g?`<div class="grow${n>=g?' done':''}"><span class="gn">${AREAN[ar]}</span><span class="gv"><b>${Math.min(n,g)}</b> מתוך ${g}</span><div class="bar"><div style="width:${Math.min(100,n/g*100)}%"></div></div></div>`:`<div class="grow"><span class="gn">${AREAN[ar]}</span><span class="gv"><b>${n}</b> היום</span></div>`}).join('')}</div><div class="week">${week}</div></div>
-  <div class="side"><div class="row hicons"><button class="iconbtn" data-go="progress" aria-label="התקדמות">${svg('chart')}</button><button class="iconbtn" data-go="settings" aria-label="הגדרות">${svg('set')}</button><button class="iconbtn" data-act="themes" aria-label="ערכת צבעים">${svg('pal')}</button></div><img src="${m.img}" alt="${m.img===IMG.sad?'יונתן מאוכזב':'יונתן שמח'}"></div></section>
+  return `<section class="hero ${m.img===IMG.sad?'sad':''}"><div class="htop"><div class="streak"><b>${st}</b><span>ימי רצף</span></div><div class="row hicons"><button class="iconbtn" data-go="progress" aria-label="התקדמות">${svg('chart')}</button><button class="iconbtn" data-go="settings" aria-label="הגדרות">${svg('set')}</button><button class="iconbtn" data-act="themes" aria-label="ערכת צבעים">${svg('pal')}</button></div></div>
+  <div class="hmid"><div class="line">${esc(line)}</div><img src="${m.img}" alt="${m.img===IMG.sad?'יונתן מאוכזב':'יונתן שמח'}"></div>
+  <div class="goals">${AREAS.map(ar=>{const g=S.goals[ar],n=areaN(ar);return g?`<div class="grow${n>=g?' done':''}"><span class="gn">${AREAN[ar]}</span><span class="gv"><b>${Math.min(n,g)}</b> מתוך ${g}</span><div class="bar"><div style="width:${Math.min(100,n/g*100)}%"></div></div></div>`:`<div class="grow"><span class="gn">${AREAN[ar]}</span><span class="gv"><b>${n}</b> היום</span></div>`}).join('')}</div><div class="week">${week}</div></section>
   <div class="card"><h3>מה כדאי עכשיו</h3><div class="modes" style="margin-top:10px">${suggestions().map(x=>modeBtn(x.act,x.t,x.b)).join('')}</div></div>
   ${dl!==null&&dl>=0?`<div class="card row" style="justify-content:space-between"><div><b>${dl} ימים</b> <span class="mute">עד הבחינה</span></div><span class="pill">${dl>60?'יש זמן, אבל כל יום נחשב':dl>14?'שלב הסימולציות':'ישורת אחרונה'}</span></div>`:''}
   <h3 style="margin:18px 0 10px">הנושאים</h3><div class="grid">
@@ -394,10 +394,7 @@ V.home=()=>{
    ${area('verbal','c3','א','חשיבה מילולית','אנלוגיות · היסק לוגי · אוצר מילים · מטלת כתיבה','v')}
    <button class="tile c1" data-act="go:tests"><div><i>⏱</i><b>מבחנים וסימולציות</b></div><span>סימולציות עם הערכת ציון, ומבחן עצמי לפי תחום</span><span style="color:var(--ink);font-weight:500">${S.sims.length} מבחנים עד עכשיו</span></button>
   </div>
-  <h3 style="margin:18px 0 10px">תרגולים משולבים</h3><div class="modes">
-   ${modeBtn('run:quick','תרגול מהיר','10 שאלות: 3 השלמת משפטים, 2 ניסוח מחדש, 3 כמותי, 2 מילולי')}
-   ${modeBtn('flash','כרטיסיות מילים',dn?`${dn} מילים לחזרה ועוד מילים חדשות`:`${S.newPerDay} מילים חדשות להיום`)}
-  </div>
+  ${(()=>{const b=[['run:quick','תרגול מהיר','10 שאלות: 3 השלמת משפטים, 2 ניסוח מחדש, 3 כמותי, 2 מילולי'],['flash','כרטיסיות מילים',dn?`${dn} מילים לחזרה ועוד מילים חדשות`:`${S.newPerDay} מילים חדשות להיום`]].filter(x=>!sg.includes(x[0]));return b.length?`<h3 style="margin:18px 0 10px">תרגולים משולבים</h3><div class="modes">${b.map(x=>modeBtn(...x)).join('')}</div>`:''})()}
   <div class="card" style="margin-top:14px"><div class="row" style="justify-content:space-between"><h3>הערכת ציון עדכנית</h3><span class="small mute">לפי 3 הסימולציות האחרונות</span></div>
   ${E||Q||Vv?estBlock(E,Vv,Q)+ESTNOTE:'<p class="mute">עוד אין מספיק נתונים. אחרי סימולציה אחת תופיע כאן הערכה עם טווח.</p>'}</div>`;
 };

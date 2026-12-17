@@ -54,16 +54,17 @@ nav a svg{width:24px;height:24px}nav a.on{color:var(--coral);font-weight:700}
 body.insession nav{display:none}
 </style>
 <style>
-.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;background:var(--coral);color:#fff;border-radius:28px;padding:20px;margin-bottom:14px;position:relative;overflow:hidden}
+.hero{display:block;background:var(--coral);color:#fff;border-radius:28px;padding:20px;margin-bottom:14px;position:relative;overflow:hidden}
 .hero.sad{background:light-dark(#5b6b7a,#3a4652)}
-.hero img{width:clamp(110px,30vw,170px);aspect-ratio:1;border-radius:50%;object-fit:cover;border:5px solid rgba(255,255,255,.85);transform:rotate(-4deg)}
-.hero .side{display:flex;flex-direction:column;align-items:center;gap:8px}
-.hero .hicons{align-self:stretch;justify-content:flex-end;gap:6px}
+.hero img{flex:none;width:84px;aspect-ratio:1;border-radius:50%;object-fit:cover;border:5px solid rgba(255,255,255,.85);transform:rotate(-4deg)}
+.hero .htop{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.hero .hmid{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:8px 0 14px}
+.hero .hicons{flex-wrap:nowrap;gap:6px}
 .hero .iconbtn{width:40px;height:40px;background:rgba(255,255,255,.2);color:#fff;box-shadow:none}
-.hero .line{font-size:clamp(20px,5vw,26px);font-weight:800;line-height:1.2;margin:6px 0 10px}
+.hero .line{font-size:clamp(20px,5vw,26px);font-weight:800;line-height:1.25;margin:0;min-width:0}
 .hero .streak{display:flex;align-items:baseline;gap:8px}.hero .streak b{font-size:52px;line-height:1;font-weight:800}
 .hero .bar{background:rgba(255,255,255,.3)}.hero .bar>div{background:var(--sun)}
-.hero .goals{display:grid;gap:9px;margin-top:2px}
+.hero .goals{display:grid;gap:11px}
 .hero .grow{display:grid;grid-template-columns:1fr auto;gap:3px 10px;align-items:baseline}
 .hero .grow .gn{font-weight:700;font-size:15px}.hero .grow .gv{font-size:14px;opacity:.95}.hero .grow .gv b{font-size:17px;font-weight:800}
 .hero .grow .bar{grid-column:1/-1;height:8px}

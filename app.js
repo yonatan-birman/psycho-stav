@@ -24,13 +24,15 @@ const SYNC=(window.SYNC_CONFIG&&SYNC_CONFIG.url&&SYNC_CONFIG.key)?SYNC_CONFIG:nu
 let syncSt={s:SYNC?'connecting':'off',at:0},pushT=null,dirty=false,pulled=false;const loadStamp=S.updated||0;
 const sHead=()=>{const h={apikey:SYNC.key,'Content-Type':'application/json'};if(!SYNC.key.startsWith('sb_'))h.Authorization='Bearer '+SYNC.key;return h};
 const sURL=()=>SYNC.url.replace(/\/+$/,'')+'/rest/v1/progress';
-function migrate(){if(!S.m1){S.autoSay=false;S.m1=1;return true}return false}
+/* Daily goal per area. Saves from before this had one goal for all areas, so each area starts at that number. */
+const AREAS=['en','q','v'],AREAN={en:'אמירנט',q:'חשיבה כמותית',v:'חשיבה מילולית'};
+function migrate(){let c=false;if(!S.m1){S.autoSay=false;S.m1=1;c=true}if(!S.goals){S.goals={en:S.goal,q:S.goal,v:S.goal};c=true}return c}
 function save(){S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(SYNC){dirty=true;clearTimeout(pushT);pushT=setTimeout(push,1200)}}
 async function push(keep){if(!SYNC||!dirty||!pulled)return;dirty=false;try{const r=await fetch(sURL(),{method:'POST',keepalive:!!keep,headers:Object.assign(sHead(),{Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id:'stav',data:S,updated_at:new Date(S.updated||Date.now()).toISOString()})});if(!r.ok)throw r.status;setSync('ok')}catch(e){dirty=true;setSync('err')}}
 /* Settings carry their own change time, so a device with older progress can never bring back an older setting. */
-const SETK=['goal','exam','autoSay','rate'];
+const SETK=['goal','goals','exam','autoSay','rate'];
 function stampSet(k){S.setAt=Object.assign({},S.setAt);S.setAt[k]=Date.now()}
-function mergeSettings(dst,src){let ch=false;const sa=src.setAt||{};dst.setAt=Object.assign({},dst.setAt);for(const k of SETK){if((sa[k]||0)>(dst.setAt[k]||0)){dst[k]=src[k];dst.setAt[k]=sa[k];ch=true}}const td=dst.days&&dst.days[dkey()];if(td&&td.g!==dst.goal&&(dst.setAt.goal||0)>0){td.g=dst.goal}return ch}
+function mergeSettings(dst,src){let ch=false;const sa=src.setAt||{};dst.setAt=Object.assign({},dst.setAt);for(const k of SETK){if((sa[k]||0)>(dst.setAt[k]||0)){dst[k]=src[k];dst.setAt[k]=sa[k];ch=true}}const td=dst.days&&dst.days[dkey()];if(td&&td.G&&(dst.setAt.goals||0)>0){td.G=Object.assign({},dst.goals)}return ch}
 async function pull(){if(!SYNC)return;try{const r=await fetch(sURL()+'?id=eq.stav&select=data',{headers:sHead()});if(!r.ok)throw r.status;const rows=await r.json(),rem=rows[0]&&rows[0].data;
   const base=pulled?(S.updated||0):loadStamp;pulled=true;
   if(rem&&(rem.updated||0)>base){const loc=S;S=Object.assign({},DEF,rem);dirty=false;if(mergeSettings(S,loc)){dirty=true;S.updated=Date.now()}if(migrate())save();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(dirty)await push();if(!SES&&!FC)route()}
@@ -55,15 +57,18 @@ let PEND=null;
 function flushPend(){const p=PEND||[];PEND=null;p.forEach(([t,o])=>record(t,o));return p.length}
 function record(topic,ok){if(PEND){PEND.push([topic,ok]);return}if(JM())return;
   const t=dkey();const d=S.days[t]||(S.days[t]={q:0,c:0});
-  d.q++;if(ok)d.c++;d.g=S.goal;const ar=topic?topic.split('.')[0]:'en';d.a=d.a||{};d.a[ar]=(d.a[ar]||0)+1;
+  d.q++;if(ok)d.c++;d.G=Object.assign({},S.goals);const ar=topic?topic.split('.')[0]:'en';d.a=d.a||{};d.a[ar]=(d.a[ar]||0)+1;
   if(topic){const o=S.topics[topic]||(S.topics[topic]={n:0,c:0});o.n++;if(ok)o.c++}
   if(met(t)&&!S.celebrated[t]){S.celebrated[t]=1;pendingCele=true}
   save();
 }
-const met=k=>{const d=S.days[k];return !!d&&d.q>=(d.g||S.goal)};
+/* A day counts toward the streak when every area reached its own goal. Days saved before per-area goals keep the old rule (total answers against the old goal). */
+const met=k=>{const d=S.days[k];if(!d)return false;if(!d.G)return d.q>=(d.g||S.goal);return AREAS.every(ar=>((d.a||{})[ar]||0)>=(d.G[ar]||0))};
 function streak(){let k=dkey(),s=0;if(!met(k))k=addD(k,-1);while(met(k)){s++;k=addD(k,-1)}return s}
 function bestStreak(){const ks=Object.keys(S.days).sort();let b=0,c=0,prev=null;for(const k of ks){if(met(k)){c=(prev&&addD(prev,1)===k)?c+1:1;prev=k;b=Math.max(b,c)}else{c=0;prev=null}}return b}
-const todayQ=()=>(S.days[dkey()]||{q:0}).q;
+const areaN=(ar,k=dkey())=>((S.days[k]||{}).a||{})[ar]||0;
+const goalSum=g=>AREAS.reduce((s,ar)=>s+(g[ar]||0),0);
+const todayLeft=()=>AREAS.reduce((s,ar)=>s+Math.max(0,S.goals[ar]-areaN(ar)),0);
 
 /* ---------- Yonatan ---------- */
 const IMG={proud:'img/proud.jpg',happy:'img/happy.jpg',sad:'img/sad.jpg'};
@@ -76,7 +81,7 @@ const LINES={
  hello:['יונתן כבר גאה בך שהתחלת','ברוכה הבאה, אלופה. תרגול ראשון?']
 };
 function mood(){
-  const t=dkey(),any=Object.keys(S.days).length>0,left=Math.max(0,S.goal-todayQ());
+  const t=dkey(),any=Object.keys(S.days).length>0,left=todayLeft();
   if(met(t))return{k:'proud',img:proudImg()};
   if(!any)return{k:'hello',img:proudImg()};
   if(!Object.keys(S.days).some(k=>k<t))return{k:'keep',img:proudImg(),left};
@@ -370,15 +375,15 @@ function suggestions(){
  return out;
 }
 V.home=()=>{
-  const m=mood(),st=streak(),tq=todayQ(),pct=Math.min(100,tq/S.goal*100);
+  const m=mood(),st=streak(),pct=Math.min(100,AREAS.reduce((s,ar)=>s+Math.min(areaN(ar),S.goals[ar]),0)/goalSum(S.goals)*100);
   let line=lineOf(m.k);if(m.k==='keep'||m.k==='worry'||m.k==='sad')line+=`. עוד ${m.left} תרגולים ליעד`;
   const week=Array.from({length:7},(_,i)=>{const k=addD(dkey(),i-6),d=S.days[k];return`<div><span class="${met(k)?'ok':d&&d.q?'part':''}"></span>${HEDAY[new Date(k+'T12:00').getDay()]}</div>`}).join('');
   const dl=S.exam?Math.ceil((new Date(S.exam+'T09:00')-new Date())/864e5):null;
   const E=aggregate('en'),Q=aggregate('q'),Vv=aggregate('v');
   const ta=(S.days[dkey()]||{}).a||{};const dn=due().length;
-  const area=(go,c,ic,t,subs,ar)=>`<button class="tile ${c}" data-act="go:${go}"><div><i>${ic}</i><b>${t}</b></div><span>${subs}</span><span style="color:var(--ink);font-weight:500">${ta[ar]?`היום: ${ta[ar]} תרגולים`:'היום: עוד לא'}</span></button>`;
+  const area=(go,c,ic,t,subs,ar)=>{const n=ta[ar]||0,g=S.goals[ar];return`<button class="tile ${c}" data-act="go:${go}"><div><i>${ic}</i><b>${t}</b></div><span>${subs}</span><span style="color:${n>=g?'var(--teal)':'var(--ink)'};font-weight:500">${n?`היום: ${n} מתוך ${g}`:`היום: עוד לא · יעד ${g}`}</span></button>`};
   return `<section class="hero ${m.img===IMG.sad?'sad':''}"><div><div class="streak"><b>${st}</b><span>ימי רצף</span></div><div class="line">${esc(line)}</div>
-  <div class="bar"><div style="width:${pct}%"></div></div><div class="small" style="margin-top:6px">${tq} מתוך ${S.goal} תרגולים היום</div><div class="week">${week}</div></div>
+  <div class="bar"><div style="width:${pct}%"></div></div><div class="small" style="margin-top:6px">היום: ${AREAS.map(ar=>`${AREAN[ar]} ${Math.min(areaN(ar),S.goals[ar])} מתוך ${S.goals[ar]}`).join('<br>')}</div><div class="week">${week}</div></div>
   <div class="side"><div class="row hicons"><button class="iconbtn" data-go="progress" aria-label="התקדמות">${svg('chart')}</button><button class="iconbtn" data-go="settings" aria-label="הגדרות">${svg('set')}</button><button class="iconbtn" data-act="themes" aria-label="ערכת צבעים">${svg('pal')}</button></div><img src="${m.img}" alt="${m.img===IMG.sad?'יונתן מאוכזב':'יונתן שמח'}"></div></section>
   <div class="card"><h3>מה כדאי עכשיו</h3><div class="modes" style="margin-top:10px">${suggestions().map(x=>modeBtn(x.act,x.t,x.b)).join('')}</div></div>
   ${dl!==null&&dl>=0?`<div class="card row" style="justify-content:space-between"><div><b>${dl} ימים</b> <span class="mute">עד הבחינה</span></div><span class="pill">${dl>60?'יש זמן, אבל כל יום נחשב':dl>14?'שלב הסימולציות':'ישורת אחרונה'}</span></div>`:''}
@@ -417,7 +422,7 @@ V.tests=()=>`<div class="top"><div><h1>מבחנים</h1><div class="mute">תרג
   <label><input type="checkbox" id="stT" checked style="width:auto;min-height:0"> עם טיימר (דקה לשאלה)</label><button class="btn wide alt" data-act="selftest" style="margin-top:8px">להתחיל מבחן</button></div>
   <div class="card"><h3>היסטוריה</h3>${S.sims.length?`<div class="list">${S.sims.slice().reverse().slice(0,12).map(s=>`<div class="it"><div style="flex:1"><b>${esc(s.title)}</b><div class="small mute">${esc(s.d)}</div></div>${Object.entries(s.secs).filter(([,v])=>v.n).map(([a,v])=>`<span class="pill">${{en:'אנג׳',q:'כמ׳',v:'מיל׳'}[a]} ${v.c}/${v.n}</span>`).join(' ')}</div>`).join('')}</div>`:'<p class="mute">עוד לא היו מבחנים.</p>'}</div>`;
 V.progress=()=>{
-  const days=Array.from({length:14},(_,i)=>addD(dkey(),i-13)),mx=Math.max(S.goal,...days.map(k=>(S.days[k]||{q:0}).q));
+  const days=Array.from({length:14},(_,i)=>addD(dkey(),i-13)),mx=Math.max(goalSum(S.goals),...days.map(k=>(S.days[k]||{q:0}).q));
   const tot=Object.values(S.days).reduce((a,d)=>a+d.q,0);
   return `<div class="top"><h1>ההתקדמות שלך</h1><button class="iconbtn" data-go="home" aria-label="חזרה">→</button></div>
   <div class="grid"><div class="card"><div class="big">${streak()}</div><div class="mute">רצף נוכחי</div></div><div class="card"><div class="big">${bestStreak()}</div><div class="mute">שיא רצף</div></div><div class="card"><div class="big">${tot}</div><div class="mute">תרגולים בסך הכול</div></div><div class="card"><div class="big">${mastered()}</div><div class="mute">מילים נשלטות</div></div></div>
@@ -429,7 +434,7 @@ V.progress=()=>{
 };
 let resetArm=false;
 V.settings=()=>`<div class="top"><h1>הגדרות</h1><button class="iconbtn" data-go="home" aria-label="חזרה">→</button></div>
-  <div class="card"><label for="sGoal">יעד יומי (תרגולים)</label><select id="sGoal">${[10,15,20,30,40,50,60,80,100,120,150,200].map(n=>`<option ${n===S.goal?'selected':''}>${n}</option>`).join('')}</select>
+  <div class="card"><h3>יעד יומי לכל תחום</h3><p class="small mute">הרצף נשמר ביום שבו מגיעים ליעד בכל שלושת התחומים.</p>${AREAS.map(ar=>{const L=[...new Set([5,10,15,20,25,30,40,50,60,80,100,120,150,200,S.goals[ar]])].sort((a,b)=>a-b);return`<label for="sGoal_${ar}">${AREAN[ar]} (תרגולים)</label><select id="sGoal_${ar}">${L.map(n=>`<option ${n===S.goals[ar]?'selected':''}>${n}</option>`).join('')}</select>`}).join('')}
   <label for="sExam">תאריך הבחינה (לא חובה)</label><input id="sExam" type="date" value="${esc(S.exam)}">
   <label><input type="checkbox" id="sSay" ${S.autoSay?'checked':''} style="width:auto;min-height:0"> הקראה אוטומטית של מילים באנגלית</label>
   <label for="sRate">מהירות הקראה</label><select id="sRate">${[[0.7,'איטית'],[0.9,'רגילה'],[1.05,'מהירה']].map(([v,l])=>`<option value="${v}" ${v===S.rate?'selected':''}>${l}</option>`).join('')}</select>
@@ -502,7 +507,8 @@ function finishExam(){
   <div class="row"><button class="btn" data-act="home">לדף הבית</button><button class="btn ghost" data-go="tests">למבחנים</button></div>${reviewList(s)}`;
   document.body.classList.remove('insession');drawNav('tests');window.scrollTo(0,0);setTimeout(celebrate,600);
 }
-function endSes(){PEND=null;SES=null;clearInterval(TMR);document.body.classList.remove('insession');try{speechSynthesis.cancel()}catch(e){}}
+/* Leaving a practice round keeps the questions already answered in it. Flashcards are not counted when left early. */
+function endSes(){if(SES&&SES.mode==='practice')flushPend();PEND=null;SES=null;clearInterval(TMR);document.body.classList.remove('insession');try{speechSynthesis.cancel()}catch(e){}}
 
 /* ---------- flashcards ---------- */
 let FC=null;
@@ -558,7 +564,7 @@ document.addEventListener('click',e=>{
   if(a==='next'){if(SES.i<SES.qs.length-1){SES.i++;drawSes();window.scrollTo(0,0)}else finishPractice();return}
   if(a==='prev'){SES.i--;drawSes();return}
   if(a==='submit'){const un=SES.ans.filter(x=>x===null).length;if(un){const m=modal(`<h3>להגיש?</h3><p>${un} שאלות בלי תשובה. בבחינה אין קנס על ניחוש, אז עדיף לנחש.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>חזרה למבחן</button><button class="btn" id="doSub">הגשה</button></div>`);m.querySelector('#doSub').onclick=()=>{m.remove();finishExam()}}else finishExam();return}
-  if(a==='quit'){if(FC){if(FC.i>0){const m=modal(`<h3>לצאת באמצע?</h3><p>הכרטיסיות של הסבב הזה לא ייכנסו לספירה של היום. מה שלמדת על המילים עצמן נשמר.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('home')};return}go('home');return}if(SES&&SES.mode==='exam'&&!SES.done){const m=modal(`<h3>לצאת מהמבחן?</h3><p>המבחן לא יישמר.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('tests')};return}if(SES&&SES.ans.some(x=>x!==null)&&!SES.done){const m=modal(`<h3>לצאת באמצע?</h3><p>התרגול נספר רק כשמסיימים אותו. אם תצאי עכשיו, השאלות שענית עליהן לא ייכנסו לספירה של היום.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('home')};return}go('home');return}
+  if(a==='quit'){if(FC){if(FC.i>0){const m=modal(`<h3>לצאת באמצע?</h3><p>הכרטיסיות של הסבב הזה לא ייכנסו לספירה של היום. מה שלמדת על המילים עצמן נשמר.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('home')};return}go('home');return}if(SES&&SES.mode==='exam'&&!SES.done){const m=modal(`<h3>לצאת מהמבחן?</h3><p>המבחן לא יישמר.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('tests')};return}if(SES&&SES.ans.some(x=>x!==null)&&!SES.done){const m=modal(`<h3>לצאת באמצע?</h3><p>השאלות שכבר ענית עליהן נספרות ליעד של היום. הסבב עצמו נסגר ולא נשמר כסבב שהושלם.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('home')};return}go('home');return}
   if(a==='again'){if(lastRun)run(...lastRun);return}
   if(a==='home')return go('home');
   if(a==='sim:en'){startSes({title:'סימולציית אמירנט',qs:amirnetSim(),mode:'exam',time:25*60});return}
@@ -571,15 +577,15 @@ document.addEventListener('click',e=>{
   if(a==='official'&&JM()){toast('במצב יונתן לא נשמרים ציונים');return}
   if(a==='official'){const sc=+$('#ofS').value,t=$('#ofT').value,ok=t==='אמירנט'?sc>=50&&sc<=150:sc>=200&&sc<=800;if(!ok){toast('הציון מחוץ לטווח של הבחינה');return}S.official.push({d:dkey(),t,s:sc});save();go('progress');toast('נשמר');return}
   if(a==='copybk'){const t=btoa(unescape(encodeURIComponent(JSON.stringify(S))));navigator.clipboard.writeText(t).then(()=>toast('הקוד הועתק'),()=>{$('#bkIn').value=t;toast('לא הצלחתי להעתיק. הקוד בתיבה, העתיקי ידנית')});return}
-  if(a==='restore'){try{const o=JSON.parse(decodeURIComponent(escape(atob($('#bkIn').value.trim()))));if(!o||typeof o!=='object'||!o.days)throw 0;S=Object.assign({},DEF,o);save();toast('שוחזר בהצלחה');go('home')}catch(err){toast('הקוד לא תקין')}return}
+  if(a==='restore'){try{const o=JSON.parse(decodeURIComponent(escape(atob($('#bkIn').value.trim()))));if(!o||typeof o!=='object'||!o.days)throw 0;S=Object.assign({},DEF,o);migrate();save();toast('שוחזר בהצלחה');go('home')}catch(err){toast('הקוד לא תקין')}return}
   if(a==='syncnow'){setSync('connecting');dirty=true;pull();return}
   if(a.startsWith('reset:')){const all=a==='reset:all';const m=modal(`<h3>${all?'לאפס את כל ההתקדמות?':'לאפס את המילים?'}</h3><p>${all?'הרצף, המילים, הדיוק בנושאים, המבחנים והציונים יימחקו.':'כל המילים יחזרו להיות חדשות.'} אי אפשר לבטל את זה.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>ביטול</button><button class="btn" id="doReset" style="background:var(--bad)">כן, לאפס</button></div>`);
-    m.querySelector('#doReset').onclick=()=>{m.remove();if(all){const keep={goal:S.goal,exam:S.exam,autoSay:S.autoSay,rate:S.rate,remind:S.remind,newPerDay:S.newPerDay};S=Object.assign({},DEF,{days:{},topics:{},words:{},sims:[],official:[],celebrated:{}},keep);S.last=undefined}else S.words={};save();toast(all?'כל ההתקדמות אופסה':'המילים אופסו');go(all?'home':'settings')};return}
+    m.querySelector('#doReset').onclick=()=>{m.remove();if(all){const keep={goal:S.goal,goals:S.goals,exam:S.exam,autoSay:S.autoSay,rate:S.rate,remind:S.remind,newPerDay:S.newPerDay};S=Object.assign({},DEF,{days:{},topics:{},words:{},sims:[],official:[],celebrated:{}},keep);S.last=undefined}else S.words={};save();toast(all?'כל ההתקדמות אופסה':'המילים אופסו');go(all?'home':'settings')};return}
 });
 document.addEventListener('input',e=>{if(e.target.id==='wsearch'){wf.q=e.target.value;drawWords()}});
 document.addEventListener('change',e=>{const id=e.target.id;
   if(id==='sJM'){try{localStorage.setItem(JKEY,e.target.checked?'1':'0')}catch(err){}applyJM();toast(e.target.checked?'מצב יונתן פעיל. שום דבר לא נרשם':'מצב יונתן כבוי. התרגול נרשם כרגיל')}
-  if(id==='sGoal'){S.goal=+e.target.value;stampSet('goal');const td=S.days[dkey()];if(td)td.g=S.goal;save();toast(`היעד היומי: ${S.goal} תרגולים. נשאר כך עד שמשנים`)}if(id==='sExam'){S.exam=e.target.value;stampSet('exam');save()}if(id==='sSay'){S.autoSay=e.target.checked;stampSet('autoSay');save()}if(id==='sRate'){S.rate=+e.target.value;stampSet('rate');save()}
+  if(id.startsWith('sGoal_')){const ar=id.slice(6);S.goals=Object.assign({},S.goals,{[ar]:+e.target.value});stampSet('goals');const td=S.days[dkey()];if(td)td.G=Object.assign({},S.goals);save();toast(`היעד ל${AREAN[ar]}: ${S.goals[ar]} תרגולים ביום. נשאר כך עד שמשנים`)}if(id==='sExam'){S.exam=e.target.value;stampSet('exam');save()}if(id==='sSay'){S.autoSay=e.target.checked;stampSet('autoSay');save()}if(id==='sRate'){S.rate=+e.target.value;stampSet('rate');save()}
   if(id==='sRem'){S.remind=e.target.value||'20:00';save();$('#calLink').href=calURL()}});
 document.addEventListener('keydown',e=>{if(FC&&!SES&&e.target.tagName!=='INPUT'){if(e.key===' '||e.key==='Enter'){e.preventDefault();const c=$('#fcard');if(c)c.click()}else if(FC.flip&&(e.key==='ArrowLeft'||e.key==='1'))fcGrade(false);else if(FC.flip&&(e.key==='ArrowRight'||e.key==='2'))fcGrade(true);return}if(!SES||SES.done)return;if(e.target.id==='spin'){if(e.key==='Enter'){e.preventDefault();doChk()}return}if(e.target.tagName==='INPUT')return;if(/^[1-4]$/.test(e.key))answer(+e.key-1);else if(e.key==='Enter'&&SES.mode==='practice'&&SES.ans[SES.i]!==null){const nb=document.querySelector('[data-act=next]');if(nb)nb.click()}});
 window.addEventListener('hashchange',route);

@@ -1,0 +1,53 @@
+# פסיכו עם סתיו
+
+A study web app for Stav (Yonatan's girlfriend), preparing for the Israeli psychometric exam (verbal and quantitative) and for AMIRNET, the separate English exam. Yonatan maintains it; Stav uses it daily, mostly on an iPhone in Safari.
+
+Live site: https://yonatan-birman.github.io/psycho-stav/ (GitHub Pages, deployed from `main`, root folder). Pushing to `main` deploys within about a minute. There is no build step.
+
+## Files
+
+- `index.html` - page shell, all CSS (theme tokens, components, animations), loads the scripts in order: `config.js`, `data.js`, `data2.js`, `app.js`.
+- `app.js` - the whole app in one block-scoped script: state, sync, speech, question generators, views, session runner, flashcards, routing.
+- `data.js`, `data2.js` - content banks. `data2.js` appends to the globals that `data.js` defines (`VOCAB_RAW`, `RESTATE`, `PASSAGES`, `LISTEN`, `ANALOGIES`, `LOGIC`, `HEB_WORDS`). All content was written for this app; nothing is copied from official exams.
+- `config.js` - Supabase URL and publishable key (public by design).
+- `supabase.sql` - the table and row-level security, for reference.
+- `img/` - Yonatan's photos (`proud.jpg`, `happy.jpg`, `sad.jpg`) and app icons.
+
+## Language and tone
+
+- All UI text is Hebrew, right to left. English exam content sits inside `.en` (LTR, isolated).
+- The app speaks to Stav in the feminine (הקישי, את, תמשיכי). Yonatan's lines are playful ("יונתן מאוכזב", "יונתן גאה בך").
+- No em-dashes in UI copy.
+
+## Exam focus (important)
+
+Every practice mode must match a real exam question type, or be a direct study tool for one. Do not add modes that only look like practice (spelling, Hebrew-to-English translation and similar were removed on purpose).
+
+- AMIRNET: sentence completion, restatement, reading comprehension, listening. Vocabulary is a study tool (flashcards, an English-to-Hebrew quiz, the word list), not an exam question type.
+- Verbal: analogies, logic. Hebrew vocabulary is a study tool for analogies.
+- Quantitative: topic generators in `QT` (percentages, ratios, equations, averages, motion and work, powers, areas, triangles, probability, number properties, charts and tables). They generate new questions every time.
+- Not built yet: Hebrew reading comprehension (a real verbal question type).
+
+## State and sync
+
+- One state object `S` in localStorage key `stav-psy-v1`. Keep keys and ids stable: existing progress must keep loading. Never delete existing data in a change.
+- Word ids are the English word itself (`S.words[word]`, spaced repetition boxes in `IV`).
+- Each day: `S.days['YYYY-MM-DD'] = {q, c, g, a}`. `g` is that day's goal; `a` counts per area (`en`, `q`, `v`).
+- Sync: Supabase table `progress`, a single row with id `stav`, holding `S` as JSON. Last writer wins by `S.updated`, except settings (`goal`, `exam`, `autoSay`, `rate`), which carry their own change time in `S.setAt` and always keep the newest value (`mergeSettings`).
+- Device-only, never synced: Jonathan mode (`stav-psy-jmode`: nothing is recorded), theme (`stav-psy-theme`: auto, light, dark, pink), the speech cache.
+- A practice or flashcard round counts toward the day only when it is finished (`PEND` buffer, `flushPend`). Word learning (`grade`) is saved immediately.
+- Exams and simulations record on submit. Sprints are not saved as simulations and don't feed the score estimate.
+
+## Score estimate
+
+`est()` maps accuracy (corrected for guessing) to the 50-150 scale with a range; `general()` gives 200-800 with equal weight for verbal and quantitative (an assumption, stated in the app). Keep it honest: always a range, with a reliability label. The real anchor is NITE's official practice tests, which Stav can log on the progress page.
+
+## Speech
+
+Built-in `speechSynthesis` only. On iPhone it is muted by the silent switch; that is accepted. Two workarounds were tried and rolled back on Yonatan's request (an audio-session unlock, then dictionary recordings). Auto-speak is off by default.
+
+## Working rules
+
+- Test before pushing. The flow that worked: Playwright on `file://.../index.html`, with `config.js` routed to empty values, a 390x844 viewport, and checks for page errors.
+- Commit and push directly to `main`; Yonatan only wants GitHub updated.
+- Keep the look: Rubik font, coral and teal on warm white, subtle animations, `prefers-reduced-motion` respected, 44px tap targets, zoom disabled.

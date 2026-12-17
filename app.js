@@ -52,7 +52,7 @@ const THEMES=[['auto','אוטומטי','#fff6f0','#1a1312'],['light','בהיר',
 const themePicker=()=>`<div class="themes">${THEMES.map(([k,l,a,b])=>`<button class="thm ${curTheme()===k?'on':''}" data-theme-set="${k}"><span class="sw" style="background:linear-gradient(135deg,${a} 50%,${b} 50%)"></span>${l}</button>`).join('')}</div>`;
 const curTheme=()=>{try{return localStorage.getItem('stav-psy-theme')||'auto'}catch(e){return 'auto'}};
 function applyTheme(t){const r=document.documentElement;if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='pink'?'#e84a86':t==='dark'?'#1a1312':'#ff5a4e'}
-/* While a practice or flashcard round is open, answers wait in PEND and are counted only when the round is finished. */
+/* Practice answers count the moment they are given, so leaving mid-round (even closing the app) keeps them. Flashcard rounds still wait in PEND and count only when finished. */
 let PEND=null;
 function flushPend(){const p=PEND||[];PEND=null;p.forEach(([t,o])=>record(t,o));return p.length}
 function record(topic,ok){if(PEND){PEND.push([topic,ok]);return}if(JM())return;
@@ -452,7 +452,7 @@ function calURL(){const [h,m]=S.remind.split(':').map(Number);const d=new Date()
 
 /* ---------- session runner ---------- */
 let SES=null,TMR=null;
-function startSes(o){PEND=o.mode==='practice'?[]:null;SES=Object.assign({i:0,ans:Array(o.qs.length).fill(null),done:false,t0:Date.now()},o);if(!SES.qs.length){toast('אין שאלות כרגע');SES=null;return}
+function startSes(o){PEND=null;SES=Object.assign({i:0,ans:Array(o.qs.length).fill(null),done:false,t0:Date.now()},o);if(!SES.qs.length){toast('אין שאלות כרגע');SES=null;return}
   document.body.classList.add('insession');clearInterval(TMR);
   if(SES.mode==='exam'&&SES.time){SES.end=Date.now()+SES.time*1000;TMR=setInterval(tick,1000)}
   drawSes();window.scrollTo(0,0)}

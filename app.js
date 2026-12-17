@@ -52,7 +52,7 @@ const THEMES=[['auto','אוטומטי','#fff6f0','#1a1312'],['light','בהיר',
 const themePicker=()=>`<div class="themes">${THEMES.map(([k,l,a,b])=>`<button class="thm ${curTheme()===k?'on':''}" data-theme-set="${k}"><span class="sw" style="background:linear-gradient(135deg,${a} 50%,${b} 50%)"></span>${l}</button>`).join('')}</div>`;
 const curTheme=()=>{try{return localStorage.getItem('stav-psy-theme')||'auto'}catch(e){return 'auto'}};
 function applyTheme(t){const r=document.documentElement;if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='pink'?'#e84a86':t==='dark'?'#1a1312':'#ff5a4e'}
-/* Practice answers count the moment they are given, so leaving mid-round (even closing the app) keeps them. Flashcard rounds still wait in PEND and count only when finished. */
+/* Practice answers count the moment they are given, so leaving mid-round (even closing the app) keeps them. Flashcards too: each graded card counts at once. */
 let PEND=null;
 function flushPend(){const p=PEND||[];PEND=null;p.forEach(([t,o])=>record(t,o));return p.length}
 function record(topic,ok){if(PEND){PEND.push([topic,ok]);return}if(JM())return;
@@ -512,7 +512,7 @@ function endSes(){if(SES&&SES.mode==='practice')flushPend();PEND=null;SES=null;c
 
 /* ---------- flashcards ---------- */
 let FC=null;
-function startFlash(unit){PEND=[];
+function startFlash(unit){PEND=null;
   let ids;if(unit!==undefined)ids=shuf(W.filter(w=>w.u===unit)).map(w=>w.id);
   else{const ds=shuf(due()).map(w=>w.id);const nw=W.filter(w=>!S.words[w.id]).slice(0,S.newPerDay).map(w=>w.id);ids=[...ds.slice(0,30),...nw];if(!ids.length)ids=shuf(W).slice(0,10).map(w=>w.id)}
   FC={ids,i:0,flip:false,ok:0,bad:0,again:new Set()};document.body.classList.add('insession');drawFlash();
@@ -564,7 +564,7 @@ document.addEventListener('click',e=>{
   if(a==='next'){if(SES.i<SES.qs.length-1){SES.i++;drawSes();window.scrollTo(0,0)}else finishPractice();return}
   if(a==='prev'){SES.i--;drawSes();return}
   if(a==='submit'){const un=SES.ans.filter(x=>x===null).length;if(un){const m=modal(`<h3>להגיש?</h3><p>${un} שאלות בלי תשובה. בבחינה אין קנס על ניחוש, אז עדיף לנחש.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>חזרה למבחן</button><button class="btn" id="doSub">הגשה</button></div>`);m.querySelector('#doSub').onclick=()=>{m.remove();finishExam()}}else finishExam();return}
-  if(a==='quit'){if(FC){if(FC.i>0){const m=modal(`<h3>לצאת באמצע?</h3><p>הכרטיסיות של הסבב הזה לא ייכנסו לספירה של היום. מה שלמדת על המילים עצמן נשמר.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('home')};return}go('home');return}if(SES&&SES.mode==='exam'&&!SES.done){const m=modal(`<h3>לצאת מהמבחן?</h3><p>המבחן לא יישמר.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('tests')};return}if(SES&&SES.ans.some(x=>x!==null)&&!SES.done){const m=modal(`<h3>לצאת באמצע?</h3><p>השאלות שכבר ענית עליהן נספרות ליעד של היום. הסבב עצמו נסגר ולא נשמר כסבב שהושלם.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('home')};return}go('home');return}
+  if(a==='quit'){if(FC){go('home');return}if(SES&&SES.mode==='exam'&&!SES.done){const m=modal(`<h3>לצאת מהמבחן?</h3><p>המבחן לא יישמר.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('tests')};return}if(SES&&SES.ans.some(x=>x!==null)&&!SES.done){const m=modal(`<h3>לצאת באמצע?</h3><p>השאלות שכבר ענית עליהן נספרות ליעד של היום. הסבב עצמו נסגר ולא נשמר כסבב שהושלם.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('home')};return}go('home');return}
   if(a==='again'){if(lastRun)run(...lastRun);return}
   if(a==='home')return go('home');
   if(a==='sim:en'){startSes({title:'סימולציית אמירנט',qs:amirnetSim(),mode:'exam',time:25*60});return}

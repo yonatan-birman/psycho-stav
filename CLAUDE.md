@@ -6,9 +6,10 @@ Live site: https://yonatan-birman.github.io/psycho-stav/ (GitHub Pages, deployed
 
 ## Files
 
-- `index.html` - page shell, all CSS (theme tokens, components, animations), loads the scripts in order: `config.js`, `data.js`, `data2.js`, `app.js`.
+- `index.html` - page shell, all CSS (theme tokens, components, animations), loads the scripts in order: `config.js`, `data.js`, `data2.js`, `data3.js`, `data4.js`, `app.js`.
 - `app.js` - the whole app in one block-scoped script: state, sync, speech, question generators, views, session runner, flashcards, routing.
 - `data.js`, `data2.js` - content banks. `data2.js` appends to the globals that `data.js` defines (`VOCAB_RAW`, `RESTATE`, `PASSAGES`, `LISTEN`, `ANALOGIES`, `LOGIC`, `HEB_WORDS`). All content was written for this app; nothing is copied from official exams.
+- `data3.js` - a second example sentence per word (`EX2_RAW`). `data4.js` - expansion pack: appends more words, second sentences, restatements, passages, listening, analogies, logic and Hebrew words.
 - `config.js` - Supabase URL and publishable key (public by design).
 - `supabase.sql` - the table and row-level security, for reference.
 - `img/` - Yonatan's photos (`proud.jpg`, `happy.jpg`, `sad.jpg`) and app icons.

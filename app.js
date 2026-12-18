@@ -521,7 +521,7 @@ function drawFlash(){
   $('#app').innerHTML=`<div class="sbar"><button class="iconbtn" data-act="quit" aria-label="יציאה">✕</button><div style="flex:1"><b>כרטיסיות</b><div class="bar" style="height:8px;margin-top:4px"><div style="width:${FC.i/FC.ids.length*100}%"></div></div></div><span class="small mute">${FC.i+1}/${FC.ids.length}</span></div>
   <div class="fc-wrap"><div class="fc" id="fcard" data-act="flip" role="button" tabindex="0" aria-label="הפיכת הכרטיסייה">
    <div class="face front"><span class="pill">${r?'חזרה':'מילה חדשה'} · ${POS[w.p]}</span><div class="w">${esc(w.w)}</div>${sayBtn(w.w,' השמעה')}<div class="tap">הקישי על הכרטיסייה לפירוש</div></div>
-   <div class="face back"><div class="en mute" style="font-weight:700;font-size:20px">${esc(w.w)}</div><div class="h">${esc(w.h)}</div><div class="en ex">${exHTML(w.e)}</div>${w.e2?`<div class="en ex" style="margin-top:6px">${exHTML(w.e2)}</div>`:''}${sayBtn(exPlain(w.e)+(w.e2?' '+exPlain(w.e2):''),w.e2?' המשפטים':' המשפט')}</div>
+   <div class="face back"><div class="en mute" style="font-weight:700;font-size:20px">${esc(w.w)}</div><div class="h">${esc(w.h)}</div><div class="en ex">${exHTML(w.e)}</div>${sayBtn(exPlain(w.e),w.e2?' משפט 1':' המשפט')}${w.e2?`<div class="en ex" style="margin-top:10px">${exHTML(w.e2)}</div>${sayBtn(exPlain(w.e2),' משפט 2')}`:''}</div>
   </div></div>
   <div class="fcbtns" id="fcbtns"><button class="btn ghost" data-act="fc0" style="flex:1">לא ידעתי</button><button class="btn" data-act="fc1" style="flex:1">ידעתי</button></div>`;
   if(S.autoSay&&!FC.flip)setTimeout(()=>say(w.w),200);

@@ -27,6 +27,40 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .en{direction:ltr;unicode-bidi:isolate;text-align:left}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* daily Stav */
+.dcard{position:relative;display:block;width:100%;border:0;padding:0;border-radius:22px;overflow:hidden;margin-bottom:14px;background:#2a1714;color:#fff;text-align:center;box-shadow:0 6px 24px -14px rgba(120,40,20,.4)}
+.dcard>img{width:100%;height:190px;object-fit:cover;object-position:center 22%;display:block}
+.dcard.lock>img,.dcard.ready>img{filter:blur(26px) brightness(.5) saturate(1.4);transform:scale(1.3)}
+.dcard.lock{overflow:hidden}
+.dov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:14px;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.dov b{font-size:19px}.dov span{font-size:14px;opacity:.95}
+.dov .bar{width:70%;height:9px;margin-top:8px;background:rgba(255,255,255,.28)}.dov .bar>div{background:var(--sun)}
+.dgift{font-size:42px;line-height:1.1;display:inline-block;animation:wob 1.3s ease-in-out infinite}
+.dcard.ready{animation:glow 1.6s ease-in-out infinite}
+.dcard.seen .dov{justify-content:flex-end;background:linear-gradient(transparent 55%,rgba(0,0,0,.6))}
+@keyframes glow{50%{box-shadow:0 0 0 4px rgba(255,200,61,.6),0 0 34px 6px rgba(255,90,78,.55)}}
+@keyframes wob{0%,100%{transform:rotate(0) scale(1)}20%{transform:rotate(-12deg) scale(1.08)}40%{transform:rotate(10deg) scale(1.08)}60%{transform:rotate(-6deg)}80%{transform:rotate(4deg)}}
+.dcoll{display:block;margin:-6px auto 14px;border:0;background:none;color:var(--teal);font-weight:700;padding:8px 14px;min-height:44px}
+.rvc{background:radial-gradient(circle at 50% 28%,#6a2457,#1d0f1f 75%)!important;color:#fff;padding:26px 18px!important;overflow:hidden}
+.rvc .mute{color:#e8cfe0}
+.rvstage{min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.rvgift{font-size:104px;line-height:1;display:inline-block;filter:drop-shadow(0 0 26px rgba(255,200,61,.85));animation:wob 1.4s ease-in-out infinite;background:none;border:0;padding:0}
+.rvc.shake .rvgift{animation:shk .11s linear infinite}
+@keyframes shk{0%,100%{transform:translate(0) rotate(0) scale(1.15)}25%{transform:translate(-7px,2px) rotate(-9deg) scale(1.25)}75%{transform:translate(7px,-2px) rotate(9deg) scale(1.25)}}
+.rvcount{font-size:76px;font-weight:800;height:92px;line-height:92px;color:var(--sun)}
+.rvcount b{display:inline-block;animation:cpop .8s ease-out forwards}
+@keyframes cpop{from{transform:scale(2.6);opacity:0}30%{opacity:1}to{transform:scale(.85);opacity:.85}}
+.rvhint{animation:pulse 1.4s ease-in-out infinite;font-weight:700}
+@keyframes pulse{50%{opacity:.45}}
+.rvflash{position:fixed;inset:0;background:#fff;z-index:42;pointer-events:none;animation:flasho .9s forwards}
+@keyframes flasho{to{opacity:0}}
+.modal .rvimg{width:100%;aspect-ratio:3/4;max-height:60vh;border-radius:20px;border:0;object-fit:cover;box-shadow:0 0 0 4px var(--sun),0 0 46px 6px rgba(255,200,61,.55);transition:filter 1.5s ease,transform 1.2s cubic-bezier(.2,1.3,.4,1),opacity .6s}
+.modal .rvimg.pre{filter:blur(30px) brightness(.3);transform:scale(.6) rotate(-5deg);opacity:0}
+.rvc h2{margin:14px 0 2px}
+.dgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.dgrid button{border:0;padding:0;background:none;color:var(--ink);font-size:12px}
+.dgrid img{width:100%!important;aspect-ratio:3/4!important;border-radius:12px!important;border:0!important;object-fit:cover}
 </style>
 </head>
 <body>
@@ -165,6 +199,7 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 <script src="data2.js"></script>
 <script src="data3.js"></script>
 <script src="data4.js"></script>
+<script src="daily.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

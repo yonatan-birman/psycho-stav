@@ -1,0 +1,3 @@
+/* הסתיו היומית: dates that have a picture in img/daily/YYYY-MM-DD.jpg.
+   To add a day: drop the file in img/daily and add its date here. It unlocks only when that day's goal is reached. */
+window.DAILY=['2026-12-19'];

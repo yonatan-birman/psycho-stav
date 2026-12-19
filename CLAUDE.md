@@ -6,10 +6,11 @@ Live site: https://yonatan-birman.github.io/psycho-stav/ (GitHub Pages, deployed
 
 ## Files
 
-- `index.html` - page shell, all CSS (theme tokens, components, animations), loads the scripts in order: `config.js`, `data.js`, `data2.js`, `data3.js`, `data4.js`, `app.js`.
+- `index.html` - page shell, all CSS (theme tokens, components, animations), loads the scripts in order: `config.js`, `data.js`, `data2.js`, `data3.js`, `data4.js`, `daily.js`, `app.js`.
 - `app.js` - the whole app in one block-scoped script: state, sync, speech, question generators, views, session runner, flashcards, routing.
 - `data.js`, `data2.js` - content banks. `data2.js` appends to the globals that `data.js` defines (`VOCAB_RAW`, `RESTATE`, `PASSAGES`, `LISTEN`, `ANALOGIES`, `LOGIC`, `HEB_WORDS`). All content was written for this app; nothing is copied from official exams.
 - `data3.js` - a second example sentence per word (`EX2_RAW`). `data4.js` - expansion pack: appends more words, second sentences, restatements, passages, listening, analogies, logic and Hebrew words.
+- `daily.js` - `DAILY`, the dates that have a picture in `img/daily/YYYY-MM-DD.jpg` (see Daily Stav below).
 - `config.js` - Supabase URL and publishable key (public by design).
 - `supabase.sql` - the table and row-level security, for reference.
 - `img/` - Yonatan's photos (`proud.jpg`, `happy.jpg`, `sad.jpg`) and app icons.
@@ -38,6 +39,11 @@ Every practice mode must match a real exam question type, or be a direct study t
 - Device-only, never synced: Jonathan mode (`stav-psy-jmode`: nothing is recorded), theme (`stav-psy-theme`: auto, light, dark, pink), the speech cache.
 - A practice or flashcard round counts toward the day only when it is finished (`PEND` buffer, `flushPend`). Word learning (`grade`) is saved immediately.
 - Exams and simulations record on submit. Sprints are not saved as simulations and don't feed the score estimate.
+
+## Daily Stav (הסתיו היומית)
+
+Yonatan sends Stav an AI picture of her as some object every day. In the app it is a reward: locked (blurred teaser with progress) until the day's goal is met (`met(dkey())`), then a gift card that opens with a shake, 3-2-1 countdown, flash, confetti and an unblur reveal. Seen days are stored in `S.seen['YYYY-MM-DD']` (synced, not recorded in Jonathan mode) and listed in the collection ("האוסף שלי"). Days missed stay locked.
+To add a day: save the image as a JPEG (about 1000px wide) to `img/daily/YYYY-MM-DD.jpg` and add the date to `window.DAILY` in `daily.js`. No image for today means no card.
 
 ## Score estimate
 

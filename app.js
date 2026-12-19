@@ -16,7 +16,7 @@ const HEDAY=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
 
 /* ---------- state ---------- */
 const KEY='stav-psy-v1';
-const DEF={goal:20,days:{},topics:{},words:{},sims:[],official:[],exam:'',remind:'20:00',autoSay:false,rate:0.9,celebrated:{},newPerDay:10};
+const DEF={goal:20,days:{},topics:{},words:{},sims:[],official:[],exam:'',remind:'20:00',autoSay:false,rate:0.9,celebrated:{},seen:{},newPerDay:10};
 let S;
 try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=Object.assign({},DEF)}
 /* ---------- server sync (Supabase) ---------- */
@@ -291,7 +291,53 @@ const ESTNOTE=`<details><summary>כמה זה אמין?</summary><div class="smal
 function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
 function confetti(){const cs=['#ff5a4e','#ffc83d','#0f8b8d','#fff'];for(let i=0;i<60;i++){const c=document.createElement('i');c.className='conf';c.style.left=Math.random()*100+'vw';c.style.background=pick(cs);c.style.animationDuration=(1.6+Math.random()*1.6)+'s';c.style.animationDelay=Math.random()*.4+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),3800)}}
 function modal(html){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="card">${html}</div>`;m.addEventListener('click',e=>{if(e.target===m||e.target.closest('[data-close]'))m.remove()});document.body.appendChild(m);return m}
-function celebrate(){if(!pendingCele||(SES&&SES.mode==='exam'&&!SES.done))return;pendingCele=false;confetti();modal(`<img src="${proudImg()}" alt="יונתן גאה"><h2 style="margin:14px 0 6px">היעד היומי הושלם!</h2><p>${esc(lineOf('proud'))}</p><p class="mute">רצף: ${streak()} ימים</p><button class="btn wide" data-close>יאללה, ממשיכים</button>`)}
+function celebrate(){if(!pendingCele||(SES&&SES.mode==='exam'&&!SES.done))return;pendingCele=false;confetti();modal(`<img src="${proudImg()}" alt="יונתן גאה"><h2 style="margin:14px 0 6px">היעד היומי הושלם!</h2><p>${esc(lineOf('proud'))}</p><p class="mute">רצף: ${streak()} ימים</p>${dailyUnseen()?`<button class="btn wide sun" data-act="daily" style="margin-bottom:8px">🎁 לחשוף את הסתיו היומית</button><button class="btn wide ghost" data-close>אחר כך</button>`:`<button class="btn wide" data-close>יאללה, ממשיכים</button>`}`)}
+
+/* ---------- הסתיו היומית: a daily picture that unlocks when the day's goal is reached ---------- */
+const dailyImg=k=>(window.DAILY||[]).includes(k)?`img/daily/${k}.jpg`:null;
+const goalPct=()=>{const gs=goalSum(S.goals);return gs?Math.min(100,AREAS.reduce((s,ar)=>s+Math.min(areaN(ar),S.goals[ar]),0)/gs*100):0};
+const dailyUnseen=()=>{const k=dkey();return dailyImg(k)&&met(k)&&!(S.seen||{})[k]};
+function dailyCard(){
+  const k=dkey(),src=dailyImg(k);if(!src)return '';
+  const seen=(S.seen||{})[k],ok=met(k),left=todayLeft();
+  const coll=Object.keys(S.seen||{}).some(x=>dailyImg(x))?`<button class="dcoll" data-act="dcoll">האוסף שלי</button>`:'';
+  if(ok&&!seen)return`<button class="dcard ready" data-act="daily"><img src="${src}" alt=""><div class="dov"><div class="dgift">🎁</div><b>הסתיו היומית שלך מוכנה!</b><span>לחצי כדי לפתוח</span></div></button>${coll}`;
+  if(seen)return`<button class="dcard seen" data-act="dview"><img src="${src}" alt="הסתיו היומית"><div class="dov"><b>הסתיו היומית של היום</b><span>לחצי לצפייה</span></div></button>${coll}`;
+  return`<button class="dcard lock" data-act="dlocked"><img src="${src}" alt=""><div class="dov"><div class="dgift" style="animation:none">🔒</div><b>הסתיו היומית מחכה לך</b><span>${left?`עוד ${left} תרגולים ליעד היומי`:'מתרגלים ופותחים'}</span><div class="bar"><div style="width:${goalPct()}%"></div></div></div></button>${coll}`;
+}
+function dailyShow(k,reveal){
+  const src=dailyImg(k);if(!src)return;
+  document.querySelectorAll('.modal').forEach(m=>m.remove());
+  const dt=new Date(k+'T12:00').toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'});
+  const fin=(pre)=>`<img class="rvimg${pre?' pre':''}" src="${src}" alt="הסתיו היומית"><h2>הסתיו היומית</h2><p class="mute" style="margin:0 0 4px">${dt}</p><p class="small mute">לחיצה ארוכה על התמונה לשמירה</p><button class="btn wide" data-close>סגירה</button>`;
+  const m=document.createElement('div');m.className='modal rv';
+  m.innerHTML=`<div class="card rvc">${reveal?`<div class="rvstage"><button class="rvgift" id="rvg" aria-label="פתיחה">🎁</button><div class="rvcount" id="rvc"></div><b id="rvt">הסתיו היומית שלך מוכנה</b><span class="rvhint" id="rvh">לחצי על המתנה כדי לפתוח</span></div>`:fin(false)}</div>`;
+  m.addEventListener('click',e=>{if(e.target===m||e.target.closest('[data-close]'))m.remove()});
+  document.body.appendChild(m);
+  if(!reveal)return;
+  const card=m.firstChild,g=m.querySelector('#rvg');let started=false;
+  const alive=()=>m.isConnected;
+  g.addEventListener('click',()=>{
+    if(started)return;started=true;card.classList.add('shake');m.querySelector('#rvh').style.display='none';m.querySelector('#rvt').textContent='רגע...';
+    const cnt=m.querySelector('#rvc');
+    [3,2,1].forEach((n,i)=>setTimeout(()=>{if(alive())cnt.innerHTML=`<b>${n}</b>`},i*800));
+    setTimeout(()=>{
+      if(!alive())return;
+      card.classList.remove('shake');
+      const f=document.createElement('div');f.className='rvflash';document.body.appendChild(f);setTimeout(()=>f.remove(),1000);
+      confetti();setTimeout(confetti,500);
+      if(!JM()){S.seen=S.seen||{};S.seen[k]=1;save()}
+      card.innerHTML=fin(true);
+      const w=$('#dwrap');if(w&&(location.hash||'#home').slice(1)==='home')w.innerHTML=dailyCard();
+      const im=card.querySelector('.rvimg');const go=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>im&&im.classList.remove('pre')));
+      if(im.complete)go();else{im.onload=go;im.onerror=go}
+    },2500);
+  });
+}
+function dailyCollection(){
+  const ks=Object.keys(S.seen||{}).filter(k=>dailyImg(k)).sort().reverse();
+  modal(`<h3>האוסף של סתיו</h3><div class="dgrid">${ks.map(k=>`<button data-act="dshow:${k}"><img src="${dailyImg(k)}" alt="" loading="lazy"><span>${k.slice(8)}/${k.slice(5,7)}</span></button>`).join('')}</div><button class="btn wide" data-close>סגירה</button>`);
+}
 const acc=t=>{const o=S.topics[t];return o&&o.n?Math.round(o.c/o.n*100):null};
 const accTxt=t=>{const a=acc(t);return a===null?'עוד לא תרגלת':`דיוק ${a}% · ${S.topics[t].n} שאלות`};
 const tile=(cls,ic,title,sub,act)=>`<button class="tile ${cls}" data-act="${act}"><div><i>${ic}</i><b>${title}</b></div><span>${sub}</span></button>`;
@@ -386,6 +432,7 @@ V.home=()=>{
   return `<section class="hero ${m.img===IMG.sad?'sad':''}"><div class="htop"><div class="streak"><b>${st}</b><span>ימי רצף</span></div><div class="row hicons"><button class="iconbtn" data-go="progress" aria-label="התקדמות">${svg('chart')}</button><button class="iconbtn" data-go="settings" aria-label="הגדרות">${svg('set')}</button><button class="iconbtn" data-act="themes" aria-label="ערכת צבעים">${svg('pal')}</button></div></div>
   <div class="hmid"><div class="line">${esc(line)}</div><img src="${m.img}" alt="${m.img===IMG.sad?'יונתן מאוכזב':'יונתן שמח'}"></div>
   <div class="goals">${AREAS.map(ar=>{const g=S.goals[ar],n=areaN(ar);return g?`<div class="grow${n>=g?' done':''}"><span class="gn">${AREAN[ar]}</span><span class="gv"><b>${Math.min(n,g)}</b> מתוך ${g}</span><div class="bar"><div style="width:${Math.min(100,n/g*100)}%"></div></div></div>`:`<div class="grow"><span class="gn">${AREAN[ar]}</span><span class="gv"><b>${n}</b> היום</span></div>`}).join('')}</div><div class="week">${week}</div></section>
+  <div id="dwrap">${dailyCard()}</div>
   <div class="card"><h3>מה כדאי עכשיו</h3><div class="modes" style="margin-top:10px">${suggestions().map(x=>modeBtn(x.act,x.t,x.b)).join('')}</div></div>
   ${dl!==null&&dl>=0?`<div class="card row" style="justify-content:space-between"><div><b>${dl} ימים</b> <span class="mute">עד הבחינה</span></div><span class="pill">${dl>60?'יש זמן, אבל כל יום נחשב':dl>14?'שלב הסימולציות':'ישורת אחרונה'}</span></div>`:''}
   <h3 style="margin:18px 0 10px">הנושאים</h3><div class="grid">
@@ -554,6 +601,11 @@ document.addEventListener('click',e=>{
   if(a.startsWith('sprint:'))return sprint(a.slice(7));
   if(a==='chk')return doChk();
   if(a.startsWith('go:'))return go(a.slice(3));
+  if(a==='daily')return dailyShow(dkey(),true);
+  if(a==='dview')return dailyShow(dkey(),false);
+  if(a==='dcoll')return dailyCollection();
+  if(a.startsWith('dshow:'))return dailyShow(a.slice(6),false);
+  if(a==='dlocked'){const l=todayLeft();toast(l?`עוד ${l} תרגולים ליעד היומי והסתיו היומית נפתחת`:'סיימי תרגול ליעד היומי והסתיו היומית נפתחת');return}
   if(a==='themes'){modal(`<h3>ערכת צבעים</h3>${themePicker()}<button class="btn wide" data-close style="margin-top:14px">סגירה</button>`);return}
   if(a==='flash')return startFlash();
   if(a.startsWith('flashu:'))return startFlash(+a.slice(7));

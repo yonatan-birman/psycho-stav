@@ -16,7 +16,7 @@ const HEDAY=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
 
 /* ---------- state ---------- */
 const KEY='stav-psy-v1';
-const DEF={goal:20,days:{},topics:{},words:{},sims:[],official:[],exam:'',remind:'20:00',autoSay:false,rate:0.9,celebrated:{},seen:{},newPerDay:10};
+const DEF={goal:20,days:{},topics:{},words:{},sims:[],official:[],exam:'',remind:'20:00',autoSay:false,rate:0.9,celebrated:{},seen:{},newPerDay:10,essays:[]};
 let S;
 try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=Object.assign({},DEF)}
 /* ---------- server sync (Supabase) ---------- */
@@ -97,12 +97,16 @@ try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
 function say(text,rate){
   try{const s=window.speechSynthesis;if(!s||!window.SpeechSynthesisUtterance){toast('ההקראה לא נתמכת בדפדפן הזה');return}
   if(!voice)pickVoice();
-  const u=new SpeechSynthesisUtterance(text);u.lang='en-US';if(voice)u.voice=voice;u.rate=rate||S.rate||0.9;u.volume=1;
-  u.onerror=e=>{if(e.error!=='interrupted'&&e.error!=='canceled')toast('ההקראה נכשלה ('+e.error+')')};
-  window.__utt=u;/* keeps iOS from dropping the utterance */
-  if(s.speaking||s.pending){s.cancel();setTimeout(()=>{s.speak(u);s.resume()},80)}else{s.speak(u);s.resume()}
+  /* long clips are queued sentence by sentence: some browsers cut off one long utterance */
+  const parts=text.length>200?text.match(/[^.?!]+[.?!]*\s*/g):[text];
+  const us=parts.map(x=>{const u=new SpeechSynthesisUtterance(x);u.lang='en-US';if(voice)u.voice=voice;u.rate=rate||S.rate||0.9;u.volume=1;
+  u.onerror=e=>{if(e.error!=='interrupted'&&e.error!=='canceled')toast('ההקראה נכשלה ('+e.error+')')};return u});
+  window.__utt=us;/* keeps iOS from dropping the utterances */
+  const go=()=>{us.forEach(u=>s.speak(u));s.resume()};
+  if(s.speaking||s.pending){s.cancel();setTimeout(()=>{if(window.__utt===us)go()},80)}else go()
   }catch(e){toast('ההקראה לא זמינה כאן')}
 }
+const hush=()=>{window.__utt=null;try{speechSynthesis.cancel()}catch(e){}};
 const SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
 const sayBtn=(t,label='',rate)=>`<button class="say" data-say="${esc(t)}"${rate?` data-rate="${rate}"`:''} aria-label="השמעה">${SPK}${label}</button>`;
 
@@ -154,9 +158,22 @@ const rsq=r=>mkQ({t:'en.rs',area:'en',kind:'ניסוח מחדש',dir:'ltr',promp
 const rcqs=pi=>{const p=PASSAGES[pi];return p.qs.map(q=>mkQ({t:'en.rc',area:'en',kind:'הבנת הנקרא',dir:'ltr',pass:p,prompt:`<div class="en">${esc(q[0])}</div>`,opts:q[1].map(o=>`<span class="en">${esc(o)}</span>`),a:q[2],ex:esc(q[3])}))};
 const lsqs=li=>{const p=LISTEN[li];return p.qs.map(q=>mkQ({t:'en.ls',area:'en',kind:'האזנה',dir:'ltr',listen:p,prompt:`<div class="en">${esc(q[0])}</div>`,opts:q[1].map(o=>`<span class="en">${esc(o)}</span>`),a:q[2],ex:esc(q[3])}))};
 
+/* Experimental AMIRNET chapters */
+const clipQs=(p,qs=p.qs)=>qs.map(q=>mkQ({t:'en.ls',area:'en',kind:'הרצאה או שיחה',dir:'ltr',listen:p,prompt:`<div class="en">${esc(q[0])}</div>`,opts:q[1].map(o=>`<span class="en">${esc(o)}</span>`),a:q[2],ex:esc(q[3])}));
+const lectCh=()=>{const p=pick(LISTEN);return[...clipQs(p,[pick(p.qs)]),...clipQs(pick(LECT.m)),...clipQs(pick(LECT.l))]};
+const lcq=c=>mkQ({t:'en.lc',area:'en',kind:'השלמת קטע שמע',dir:'ltr',listen:{title:c[0],text:c[1]},prompt:'הקטע נעצר לפני הסוף. איזה המשך הכי מתאים?',opts:c[2].map(o=>`<span class="en">${esc(o)}</span>`),a:0,ex:esc(c[3])});
+const grq=g=>mkQ({t:'en.gr',area:'en',kind:'דקדוק בהקשר',dir:'ltr',prompt:`<div class="en">${esc(g[0])}</div>`,opts:g[1].map(o=>`<span class="en">${esc(o)}</span>`),a:0,ex:esc(g[2]),say:g[0].replace('_____',g[1][0])});
+const wfq=w=>({t:'en.wf',area:'en',kind:'יצירת מילה',inp:true,word:w.a[0],alts:w.a,ph:'type the word',prompt:`<div class="small mute">כתבי את הצורה המתאימה של המילה <b class="en" style="font-size:19px;color:var(--ink)">${esc(w.b)}</b></div><div class="en" style="margin-top:8px">${esc(w.s)}</div>`,opts:[],a:-1,ex:`<b class="en">${esc(w.b)} → ${esc(w.a[0])}</b><div>${esc(w.e)}</div>`,say:w.s.replace('_____',w.a[0])});
+const WMIN=90,WMAX=120,wcount=t=>(String(t||'').match(/[A-Za-z0-9][A-Za-z0-9'’-]*/g)||[]).length;
+const wrq=w=>({t:'en.wr',area:'en',kind:'מטלת כתיבה',write:true,pilot:true,task:w[0],sample:w[1],prompt:`<div class="en">${esc(w[0])}</div>`,opts:[],a:-1,ex:''});
+/* The real chapters: type, number of questions, minutes (NITE, checked Dec 2026) */
+const CH={'en.sc':['השלמת משפטים',4,4],'en.rc':['הבנת הנקרא',5,15],'en.rs':['ניסוח מחדש',3,6],'en.ls':['הרצאה או שיחה',5,7],'en.lc':['השלמת קטע שמע',4,4],'en.wf':['יצירת מילה',4,3],'en.gr':['דקדוק בהקשר',4,4],'en.wr':['מטלת כתיבה',1,12]};
+const chQs=k=>k==='en.ls'?lectCh():build(k,CH[k][1]);
+const chTxt=k=>k==='en.wr'?'מטלה אחת ב־12 דקות':`${CH[k][1]} שאלות ב־${CH[k][2]} דקות, כמו בבחינה`;
+
 const spq=w=>({t:'en.vocab',area:'en',kind:'כתיב',inp:true,word:w.w,listenWord:w.w,wid:w.id,say:w.w,prompt:`הקשיבי והקלידי את המילה באנגלית. רמז: <b>${esc(w.h)}</b>`,opts:[],a:-1,ex:`<b class="en">${esc(w.w)}</b> = ${esc(w.h)}<div class="en small mute" style="margin-top:6px">${exHTML(w.e)}</div>`});
 const norm=x=>String(x==null?'':x).trim().toLowerCase();
-const isRight=(q,a)=>q.inp?norm(a)===norm(q.word):a===q.a;
+const isRight=(q,a)=>q.write?wcount(a)>=WMIN&&wcount(a)<=WMAX:q.inp?(q.alts||[q.word]).some(w=>norm(a)===norm(w)):a===q.a;
 /* Verbal (Hebrew) */
 const anq=x=>mkQ({t:'v.an',area:'v',kind:'אנלוגיות',prompt:`<div class="small mute">איזה זוג דומה ביחס שבין מילותיו ליחס שבין:</div><div style="font-size:24px;font-weight:800">${esc(x[0])}</div>`,opts:x[1].map(esc),a:x[2],ex:'הכלל: '+esc(x[3])});
 const lgq=x=>mkQ({t:'v.lg',area:'v',kind:'היסק לוגי',prompt:esc(x[0]),opts:x[1].map(esc),a:x[2],ex:esc(x[3])});
@@ -238,7 +255,7 @@ const QT=[
   return mkStr('q.table','q',`${T()}בכמה אחוזים השתנו המכירות של מוצר א׳ מינואר לפברואר?`,[`${w} של ${ap}%`,`${p>0?'ירידה':'עלייה'} של ${ap}%`,`${w} של ${d1===ap?ap*2:d1}%`,`${w} של ${d2===ap?ap+5:d2}%`],`(${a1} − ${a0}) ÷ ${a0} × 100 = ${p}%. מחלקים תמיד בערך ההתחלתי.`)}}
 ];
 const QTK=Object.fromEntries(QT.map(t=>[t.k,t]));
-const TOPN=Object.assign({'en.vocab':'אוצר מילים','en.sc':'השלמת משפטים','en.rs':'ניסוח מחדש','en.rc':'הבנת הנקרא','en.ls':'האזנה','v.an':'אנלוגיות','v.lg':'היסק לוגי','v.hw':'מילים בעברית'},Object.fromEntries(QT.map(t=>['q.'+t.k,t.n])));
+const TOPN=Object.assign({'en.vocab':'אוצר מילים','en.sc':'השלמת משפטים','en.rs':'ניסוח מחדש','en.rc':'הבנת הנקרא','en.ls':'הרצאה או שיחה','en.lc':'השלמת קטע שמע','en.wf':'יצירת מילה','en.gr':'דקדוק בהקשר','v.an':'אנלוגיות','v.lg':'היסק לוגי','v.hw':'מילים בעברית'},Object.fromEntries(QT.map(t=>['q.'+t.k,t.n])));
 
 /* ---------- set builders ---------- */
 function build(kind,n=10){
@@ -256,6 +273,11 @@ function build(kind,n=10){
    case 'en.rs':return shuf(RESTATE).slice(0,Math.min(n,RESTATE.length)).map(rsq);
    case 'en.rc':return rcqs(R(0,PASSAGES.length-1));
    case 'en.ls':return shuf([...LISTEN.keys()]).slice(0,2).flatMap(lsqs);
+   case 'en.lect':return lectCh();
+   case 'en.lc':return shuf(LCOMP).slice(0,n).map(lcq);
+   case 'en.wf':return shuf(WFORM).slice(0,n).map(wfq);
+   case 'en.gr':return shuf(GRAM).slice(0,n).map(grq);
+   case 'en.wr':return[wrq(pick(WRITE))];
    case 'en.hard':{const h=W.filter(w=>(S.words[w.id]||{}).bad>0).sort((a,b)=>(S.words[b.id].bad-S.words[b.id].ok)-(S.words[a.id].bad-S.words[a.id].ok)).slice(0,n);return h.map(w=>vq(w,pick(['en2he','he2en'])))}
    case 'v.an':return shuf(ANALOGIES).slice(0,n).map(anq);
    case 'v.lg':return shuf([...shuf(LOGIC).slice(0,Math.ceil(n/2)).map(lgq),...Array.from({length:Math.floor(n/2)},genLogic)]);
@@ -267,7 +289,15 @@ function build(kind,n=10){
   if(kind.startsWith('q.'))return Array.from({length:n},()=>QTK[kind.slice(2)].g());
   return [];
 }
-function amirnetSim(){const p=R(0,PASSAGES.length-1);return[...build('en.sc',8),...shuf(RESTATE).slice(0,4).map(rsq),...rcqs(p),...lsqs(R(0,LISTEN.length-1))]}
+/* AMIRNET simulation: the six core chapters in the real order, then either two experimental chapters or a writing task. */
+function amirnetSim(pilots=true){
+  const sc=build('en.sc',12),rs=shuf(RESTATE).slice(0,6).map(rsq);
+  const parts=[['en.sc',sc.slice(0,4)],['en.sc',sc.slice(4,8)],['en.rc',chQs('en.rc')],['en.rs',rs.slice(0,3)],['en.rs',rs.slice(3)],['en.sc',sc.slice(8)]];
+  if(pilots)(Math.random()<1/3?['en.wr']:shuf(['en.ls','en.lc','en.wf','en.gr']).slice(0,2)).forEach(k=>parts.push([k,chQs(k),true]));
+  return mkChs(parts);
+}
+function mkChs(parts){const qs=[],chs=[];for(const[k,q,pilot]of parts){chs.push({k,name:CH[k][0],from:qs.length,n:q.length,time:CH[k][2]*60,pilot:!!pilot});q.forEach(x=>{if(pilot)x.pilot=true;qs.push(x)})}return{qs,chs}}
+function startChs(title,o,extra){startSes(Object.assign({title,mode:'exam',ch:0,time:o.chs[0].time},o,extra))}
 function psySim(){return[...shuf(QT.flatMap(t=>[t.g(),t.g()])).slice(0,20),...shuf([...shuf(ANALOGIES).slice(0,10).map(anq),...shuf(LOGIC).slice(0,4).map(lgq),...Array.from({length:6},genLogic)])]}
 
 /* ---------- estimates ---------- */
@@ -350,24 +380,36 @@ function drawNav(cur){const ar=SUBS[cur]?{en:'amirnet',q:'quant',v:'verbal'}[SUB
 
 /* ---------- views ---------- */
 const V={};
-const RUNT=Object.assign({quick:'תרגול מהיר','en.listen':'שמיעת מילים','en.hard':'המילים הקשות שלי','q.mix':'כמותי מעורב','v.mix':'מילולי מעורב','en.mix':'אנגלית מעורבת','en.en2he':'מאנגלית לעברית','en.he2en':'מעברית לאנגלית','en.spell':'כתיב','en.scconn':'השלמת מילות קישור','en.rc2':'שני קטעי קריאה','v.lggen':'סדרים, גילים וקבוצות'},TOPN);
+const RUNT=Object.assign({quick:'תרגול מהיר','en.listen':'שמיעת מילים','en.hard':'המילים הקשות שלי','q.mix':'כמותי מעורב','v.mix':'מילולי מעורב','en.mix':'אנגלית מעורבת','en.en2he':'מאנגלית לעברית','en.he2en':'מעברית לאנגלית','en.spell':'כתיב','en.scconn':'השלמת מילות קישור','en.rc2':'שני קטעי קריאה','en.lect':'קטע קצר, בינוני וארוך','v.lggen':'סדרים, גילים וקבוצות'},TOPN);
 const SPR=n=>`${n} שאלות ב־${Math.round(n*0.75)} דקות, משוב בסוף`;
 const SUBS={
  'en-vocab':{area:'en',name:'אוצר מילים',ic:'Aa',t:'en.vocab',d:()=>`${W.length} מילים אקדמיות ב־${UNITS.length} יחידות. ${mastered()} כבר נשלטות.`,
   modes:()=>[['flash','כרטיסיות חכמות',`${due().length} מילים לחזרה ועד ${S.newPerDay} מילים חדשות. מילים שטעית בהן חוזרות מהר יותר`],['run:en.en2he','חידון מילים','10 מילים באנגלית, בוחרים את הפירוש. כמו בבחינה: מזהים משמעות, לא כותבים'],['go:words','מאגר המילים','כל המילים לפי יחידות, עם חיפוש וכרטיסיות ליחידה']],
   tips:['מילות הקישור (היחידה הראשונה) הכי משתלמות: הן קובעות את כיוון המשפט.','עדיף 10 דקות כרטיסיות כל יום משעה פעם בשבוע. המילים חוזרות בדיוק כשהן מתחילות להישכח.','תשמעי כל מילה ותגידי אותה בקול. זה מחזק את הזיכרון.']},
  'en-sc':{area:'en',name:'השלמת משפטים',ic:'__',t:'en.sc',d:()=>'משפט עם מילה חסרה וארבע אפשרויות. השאלות נבנות מתוך מאגר המילים, אז הן לא נגמרות.',
-  modes:()=>[['run:en.sc','תרגול','10 משפטים, הסבר אחרי כל תשובה'],['sprint:en.sc','ספרינט',SPR(12)]],
+  modes:()=>[['run:en.sc','תרגול','10 משפטים, הסבר אחרי כל תשובה'],['chap:en.sc','פרק אמיתי',chTxt('en.sc')],['sprint:en.sc','ספרינט',SPR(12)]],
   tips:['לקרוא את כל המשפט לפני שמסתכלים על התשובות.','לחפש מילת קישור (but, although, because): היא אומרת אם החסר דומה או מנוגד.','לנחש מילה משלך ורק אז לחפש אותה בין האפשרויות.']},
  'en-rs':{area:'en',name:'ניסוח מחדש',ic:'⇄',t:'en.rs',d:()=>`משפט וארבעה ניסוחים. בוחרים את זה ששומר על המשמעות. ${RESTATE.length} משפטים במאגר.`,
-  modes:()=>[['run:en.rs','תרגול','10 משפטים, הסבר אחרי כל תשובה'],['sprint:en.rs','ספרינט',SPR(8)]],
+  modes:()=>[['run:en.rs','תרגול','10 משפטים, הסבר אחרי כל תשובה'],['chap:en.rs','פרק אמיתי',chTxt('en.rs')],['sprint:en.rs','ספרינט',SPR(8)]],
   tips:['לפסול תשובות שמוסיפות מידע שלא היה במשפט.','לשים לב למילים מוחלטות: all, never, always.','הכיוון חשוב: מי גרם למה.']},
- 'en-rc':{area:'en',name:'הבנת הנקרא',ic:'¶',t:'en.rc',d:()=>`קטע אקדמי קצר וארבע שאלות. ${PASSAGES.length} קטעים במאגר.`,
-  modes:()=>[['run:en.rc','תרגול','קטע ו־4 שאלות, הסבר אחרי כל תשובה'],['sprint:en.rc','קטע על זמן','4 שאלות ב־6 דקות, משוב בסוף']],
+ 'en-rc':{area:'en',name:'הבנת הנקרא',ic:'¶',t:'en.rc',d:()=>`קטע אקדמי קצר וחמש שאלות. ${PASSAGES.length} קטעים במאגר.`,
+  modes:()=>[['run:en.rc','תרגול','קטע ו־5 שאלות, הסבר אחרי כל תשובה'],['chap:en.rc','פרק אמיתי',chTxt('en.rc')],['sprint:en.rc','קטע על זמן','5 שאלות ב־7 דקות, משוב בסוף']],
   tips:['לקרוא קודם את השאלות ואחר כך את הקטע.','התשובה כמעט תמיד כתובה בקטע, במילים אחרות.','בשאלת "רעיון מרכזי" נכונה התשובה שמכסה את כל הקטע, לא פסקה אחת.']},
- 'en-ls':{area:'en',name:'האזנה',ic:'◉',t:'en.ls',d:()=>`קטעי שמע קצרים עם שאלות, כמו בפרקים החדשים של האמירנט. ${LISTEN.length} קטעים.`,
-  modes:()=>[['run:en.ls','תרגול','שני קטעי שמע, 4 שאלות. אפשר להשמיע שוב, והתמליל נפתח אחרי שעונים']],
+ 'en-ls':{area:'en',pilot:true,name:'הרצאה או שיחה',ic:'◉',t:'en.ls',d:()=>`קטעי שמע עם שאלות. בבחינה: קטע קצר, בינוני וארוך. ${LISTEN.length+LECT.m.length+LECT.l.length} קטעים במאגר.`,
+  modes:()=>[['run:en.ls','תרגול','שני קטעים קצרים. אפשר להשמיע שוב, והתמליל נפתח אחרי שעונים'],['run:en.lect','קצר, בינוני וארוך','3 קטעים ו־5 שאלות, הסבר אחרי כל תשובה'],['chap:en.ls','פרק אמיתי',chTxt('en.ls')]],
   tips:['לקרוא את השאלה לפני ההשמעה.','בהשמעה הראשונה מבינים את הכללי, בשנייה מחפשים פרטים.','מצב "לאט" מצוין להתחלה.']},
+ 'en-lc':{area:'en',pilot:true,name:'השלמת קטע שמע',ic:'…',t:'en.lc',d:()=>`קטע קצר שנעצר לפני הסוף, ובוחרים את ההמשך. ${LCOMP.length} קטעים במאגר.`,
+  modes:()=>[['run5:en.lc','תרגול','5 קטעים, תמליל והסבר אחרי כל תשובה'],['chap:en.lc','פרק אמיתי',chTxt('en.lc')]],
+  tips:['להקשיב במיוחד למשפט האחרון ולמילת הקישור שבו.','but, however ו־on the contrary הופכים את הכיוון.','לנחש סוף משלך לפני שקוראים את האפשרויות.']},
+ 'en-wf':{area:'en',pilot:true,name:'יצירת מילה',ic:'ab',t:'en.wf',d:()=>`משפט עם מקום ריק ומילת בסיס. מקלידים את הצורה הנכונה. ${WFORM.length} משפטים במאגר.`,
+  modes:()=>[['run:en.wf','תרגול','10 משפטים, הסבר אחרי כל תשובה'],['chap:en.wf','פרק אמיתי',chTxt('en.wf')]],
+  tips:['קודם להחליט מה חסר: שם עצם, תואר, פועל או תואר פועל.','אחרי the, a או her בדרך כלל חסר שם עצם. לפני שם עצם חסר תואר.','לבדוק אם המשמעות שלילית: <span class="en" style="display:inline-block">un-, im-, dis-, -less</span>','לשים לב ליחיד ולרבים.']},
+ 'en-gr':{area:'en',pilot:true,name:'דקדוק בהקשר',ic:'✓',t:'en.gr',d:()=>`משפט וארבע אפשרויות לחלק החסר. רק אחת נכונה דקדוקית. ${GRAM.length} משפטים במאגר.`,
+  modes:()=>[['run:en.gr','תרגול','10 משפטים, הכלל מוסבר אחרי כל תשובה'],['chap:en.gr','פרק אמיתי',chTxt('en.gr')]],
+  tips:['לחפש מילות זמן: since, by the time, while.','לבדוק מי הנושא ואם הוא יחיד או רבים.','יש פעלים שגוררים צורה קבועה: suggest doing, make someone do.']},
+ 'en-wr':{area:'en',pilot:true,name:'מטלת כתיבה',ic:'✎',t:'en.wr',d:()=>`חיבור קצר באנגלית, ${WMIN} עד ${WMAX} מילים ב־12 דקות. ${WRITE.length} נושאים במאגר.`,
+  modes:()=>[['chap:en.wr','לכתוב חיבור','נושא אקראי, מונה מילים, ובסוף חיבור לדוגמה ורשימת בדיקה']],extra:()=>essayList(),
+  tips:['2 דקות תכנון, 8 דקות כתיבה, 2 דקות בדיקה.','משפט ראשון: הדעה שלך. אחר כך שני נימוקים עם דוגמה, ומשפט סיכום.','מילות קישור עוזרות: first, moreover, however, in conclusion.','משפט קצר ונכון עדיף על משפט ארוך עם טעויות.']},
  'v-an':{area:'v',name:'אנלוגיות',ic:'≈',t:'v.an',d:()=>`זוג מילים וארבעה זוגות. מוצאים את הזוג עם אותו יחס. ${ANALOGIES.length} שאלות במאגר.`,
   modes:()=>[['run:v.an','תרגול','10 שאלות, הכלל מוסבר אחרי כל תשובה'],['sprint:v.an','ספרינט',SPR(10)]],
   tips:['לנסח משפט שמחבר את שתי המילים ("סופר יוצר ספר").','להציב את אותו משפט בכל תשובה.','אם שתיים מתאימות, לחדד את המשפט.','הסדר חשוב: א׳ : ב׳, לא ב׳ : א׳.']},
@@ -380,18 +422,20 @@ const SUBS={
 };
 QT.forEach(t=>{SUBS['q-'+t.k]={area:'q',name:t.n,ic:t.n[0],t:'q.'+t.k,d:()=>'השאלות נוצרות מחדש בכל פעם, אז אפשר לתרגל בלי סוף.',theory:t.th,modes:()=>[['run:q.'+t.k,'תרגול','10 שאלות, פתרון מלא אחרי כל תשובה'],['sprint:q.'+t.k,'ספרינט',SPR(10)]]}});
 const modeBtn=(a,t,d,tag='‹')=>`<button class="mode" data-act="${a}"><b>${t}</b><span>${d}</span><i>${tag}</i></button>`;
+function essayList(){const xs=(S.essays||[]).slice().reverse();return xs.length?`<div class="card" style="margin-top:14px"><h3>החיבורים שלך</h3>${xs.map(x=>`<details style="margin-top:10px"><summary>${esc(x.d)} · ${wcount(x.x)} מילים</summary><div class="en small mute" style="margin:8px 0">${esc(x.p)}</div><div class="passage en" style="white-space:pre-wrap">${esc(x.x)}</div></details>`).join('')}</div>`:''}
 function subView(id){const s=SUBS[id];const back={en:'amirnet',q:'quant',v:'verbal'}[s.area];const a=acc(s.t);
  return `<div class="top"><div><h1>${s.name}</h1><div class="mute">${s.d()}</div></div><button class="iconbtn" data-go="${back}" aria-label="חזרה">→</button></div>
- <div class="card"><div class="row" style="justify-content:space-between"><span>${accTxt(s.t)}</span></div>${a!==null?`<div class="bar" style="margin-top:8px"><div style="width:${a}%;background:${a<60?'var(--coral)':'var(--teal)'}"></div></div>`:''}</div>
+ ${s.pilot?'<div class="card small"><b>פרק ניסיוני.</b> לא כל נבחן מקבל אותו. טעויות בו לא מורידות את הציון, ותשובות נכונות יכולות להוסיף נקודה או שתיים.</div>':''}
+ ${id==='en-wr'?'':`<div class="card"><div class="row" style="justify-content:space-between"><span>${accTxt(s.t)}</span></div>${a!==null?`<div class="bar" style="margin-top:8px"><div style="width:${a}%;background:${a<60?'var(--coral)':'var(--teal)'}"></div></div>`:''}</div>`}
  ${s.theory?`<div class="card theory"><h3>מה צריך לדעת</h3><ul>${s.theory.map(x=>`<li>${x}</li>`).join('')}</ul></div>`:''}
  <h3 style="margin:18px 0 10px">סוגי תרגול</h3><div class="modes">${s.modes().map(([a,t,d],i)=>modeBtn(a,t,d,i===0?'מומלץ':'‹')).join('')}</div>
- ${s.tips?`<div class="card" style="margin-top:14px"><h3>טיפים</h3><ul class="small">${s.tips.map(x=>`<li>${x}</li>`).join('')}</ul></div>`:''}`}
-function areaView(ar,title,intro,extra){const subs=Object.entries(SUBS).filter(([,s])=>s.area===ar);
+ ${s.tips?`<div class="card" style="margin-top:14px"><h3>טיפים</h3><ul class="small">${s.tips.map(x=>`<li>${x}</li>`).join('')}</ul></div>`:''}${s.extra?s.extra():''}`}
+function areaView(ar,title,intro,extra){const all=Object.entries(SUBS).filter(([,s])=>s.area===ar),subs=all.filter(([,s])=>!s.pilot),pil=all.filter(([,s])=>s.pilot);const tiles=xs=>`<div class="grid">${xs.map(([id,s],i)=>tile(['c1','c2','c3'][i%3],s.ic,s.name,id==='en-wr'?`${(S.essays||[]).length} חיבורים עד עכשיו`:accTxt(s.t),'go:'+id)).join('')}</div>`;
  return `<div class="top"><div><h1>${title}</h1><div class="mute">${intro}</div></div></div>
- <h3 style="margin:4px 0 10px">נושאים</h3><div class="grid">${subs.map(([id,s],i)=>tile(['c1','c2','c3'][i%3],s.ic,s.name,accTxt(s.t),'go:'+id)).join('')}</div>${extra||''}`}
+ <h3 style="margin:4px 0 10px">נושאים</h3>${tiles(subs)}${extra||''}${pil.length?`<h3 style="margin:18px 0 4px">פרקים ניסיוניים</h3><p class="small mute" style="margin:0 0 10px">מופיעים בסוף הבחינה. יכולים להוסיף עד 2 נקודות וטעות בהם לא פוגעת בציון.</p>${tiles(pil)}`:''}`}
 function weakList(pre){const xs=Object.keys(S.topics).filter(k=>k.startsWith(pre)&&S.topics[k].n>=5).map(k=>[k,acc(k)]).sort((a,b)=>a[1]-b[1]).slice(0,4);return xs.length?xs.map(([k,a])=>`<div style="margin:10px 0"><div class="row" style="justify-content:space-between"><span>${TOPN[k]}</span><b>${a}%</b></div><div class="bar"><div style="width:${a}%;background:${a<60?'var(--coral)':'var(--teal)'}"></div></div></div>`).join(''):'<p class="mute">אחרי 5 שאלות בנושא הוא יופיע כאן.</p>'}
 V.amirnet=()=>areaView('en','אמירנט','ממוחשב ואדפטיבי, עד 50 דקות. כל נושא פותח עמוד עם כמה סוגי תרגול.',
- `<h3 style="margin:18px 0 10px">תרגול משולב</h3><div class="modes">${modeBtn('run:en.mix','אנגלית מעורבת','10 שאלות: 5 השלמת משפטים ו־5 ניסוח מחדש')}${modeBtn('sim:en','סימולציית אמירנט','18 שאלות ב־25 דקות, עם הערכת ציון')}</div>`);
+ `<h3 style="margin:18px 0 10px">תרגול משולב</h3><div class="modes">${modeBtn('run:en.mix','אנגלית מעורבת','10 שאלות: 5 השלמת משפטים ו־5 ניסוח מחדש')}${modeBtn('sim:en','סימולציית אמירנט מלאה','6 פרקי הליבה ועוד פרקים ניסיוניים, 45 עד 53 דקות')}${modeBtn('sim:encore','רק פרקי הליבה','6 פרקים, 23 שאלות, 39 דקות. מספיק להערכת ציון')}</div>`);
 V.quant=()=>areaView('q','חשיבה כמותית','שני פרקים בבחינה. בכל נושא יש דף נוסחאות, והשאלות נוצרות מחדש בכל פעם.',
  `<h3 style="margin:18px 0 10px">תרגול משולב</h3><div class="modes">${modeBtn('run:q.mix','כמותי מעורב','10 שאלות, כל אחת מנושא אחר')}${modeBtn('sim:psy','סימולציית פסיכומטרי','20 כמותי ו־20 מילולי ב־40 דקות')}</div>
  <div class="card" style="margin-top:14px"><h3>הנושאים הכי חלשים שלך</h3>${weakList('q.')}</div>`);
@@ -414,7 +458,7 @@ function suggestions(){
  const wkst=Object.keys(S.topics).filter(k=>S.topics[k].n>=8&&acc(k)<65).sort((a,b)=>acc(a)-acc(b))[0];
  if(wkst)add({t:P(TOPN[wkst]),b:`10 שאלות · הדיוק שלך ${acc(wkst)}%`,act:'run:'+wkst});
  const ls=S.sims.length?S.sims[S.sims.length-1].d:null;
- if(tot>=80&&(!ls||ls<addD(t,-7)))add({t:'סימולציית אמירנט',b:'18 שאלות ב־25 דקות, עם הערכת ציון',act:'sim:en'});
+ if(tot>=80&&(!ls||ls<addD(t,-7)))add({t:'סימולציית אמירנט',b:'6 פרקי הליבה, 39 דקות, עם הערכת ציון',act:'sim:encore'});
  const st=Object.keys(S.topics).filter(k=>S.topics[k].n>=20&&acc(k)>=85).sort((a,b)=>acc(b)-acc(a))[0];
  if(st)add({t:`ספרינט ${TOPN[st]}`,b:'שאלות על זמן, משוב בסוף',act:'sprint:'+st});
  if(S.last&&RUNT[S.last])add({t:P(RUNT[S.last]),b:'מה שתרגלת בפעם האחרונה · עוד סבב',act:'run:'+S.last});
@@ -436,7 +480,7 @@ V.home=()=>{
   <div class="card"><h3>מה כדאי עכשיו</h3><div class="modes" style="margin-top:10px">${suggestions().map(x=>modeBtn(x.act,x.t,x.b)).join('')}</div></div>
   ${dl!==null&&dl>=0?`<div class="card row" style="justify-content:space-between"><div><b>${dl} ימים</b> <span class="mute">עד הבחינה</span></div><span class="pill">${dl>60?'יש זמן, אבל כל יום נחשב':dl>14?'שלב הסימולציות':'ישורת אחרונה'}</span></div>`:''}
   <h3 style="margin:18px 0 10px">הנושאים</h3><div class="grid">
-   ${area('amirnet','c1','Aa','אמירנט (אנגלית)','אוצר מילים · השלמת משפטים · ניסוח מחדש · הבנת הנקרא · האזנה','en')}
+   ${area('amirnet','c1','Aa','אמירנט (אנגלית)','אוצר מילים · השלמת משפטים · ניסוח מחדש · הבנת הנקרא · פרקים ניסיוניים','en')}
    ${area('quant','c2','∑','חשיבה כמותית',`${QT.length} נושאים: אחוזים, משוואות, גאומטריה, הסתברות ועוד`,'q')}
    ${area('verbal','c3','א','חשיבה מילולית','אנלוגיות · היסק לוגי · אוצר מילים · מטלת כתיבה','v')}
    <button class="tile c1" data-act="go:tests"><div><i>⏱</i><b>מבחנים וסימולציות</b></div><span>סימולציות עם הערכת ציון, ומבחן עצמי לפי תחום</span><span style="color:var(--ink);font-weight:500">${S.sims.length} מבחנים עד עכשיו</span></button>
@@ -460,7 +504,7 @@ function drawWords(){
   $('#wlist').innerHTML=byU.length?byU.map(([u,ws],i)=>`<div class="card"><div class="row" style="justify-content:space-between"><h3>${u}</h3><button class="btn alt" style="min-height:40px;padding:6px 12px" data-act="flashu:${UNITS.indexOf(u)}">כרטיסיות ליחידה</button></div><div class="list">${ws.map(w=>{const r=S.words[w.id];const b=r?r.b:0;return`<details class="it" style="display:block"><summary><span class="en" style="font-weight:700;flex:1">${esc(w.w)}</span><span style="flex:1.3">${esc(w.h)}</span><span class="small" style="color:var(--teal);min-width:44px;text-align:center">${'●'.repeat(Math.min(b,4))}${'○'.repeat(4-Math.min(b,4))}</span></summary><div class="row" style="padding:4px 0 8px">${sayBtn(w.w)}${sayBtn(exPlain(w.e),' משפט')}<span class="en small" style="flex:1">${exHTML(w.e)}</span></div></details>`}).join('')}</div></div>`).join(''):'<p class="mute">אין מילים שמתאימות לחיפוש.</p>';
 }
 V.tests=()=>`<div class="top"><div><h1>מבחנים</h1><div class="mute">תרגול עם טיימר, בלי תשובות באמצע. בסוף: ציון, הערכה וטעויות.</div></div></div>
-  <div class="card"><h3>סימולציית אמירנט מקוצרת</h3><p class="small mute">18 שאלות · 25 דקות · השלמת משפטים, ניסוח מחדש, קטע קריאה וקטע שמע</p><button class="btn wide" data-act="sim:en">להתחיל</button></div>
+  <div class="card"><h3>סימולציית אמירנט</h3><p class="small mute">כמו בבחינה: לכל פרק שעון משלו, הזמן לא עובר הלאה ואי אפשר לחזור לפרק שנסגר. הערכת הציון לפי 23 שאלות הליבה בלבד.</p><button class="btn wide" data-act="sim:en">מלאה, עם פרקים ניסיוניים (45 עד 53 דקות)</button><button class="btn wide ghost" data-act="sim:encore" style="margin-top:10px">רק פרקי הליבה (39 דקות)</button></div>
   <div class="card"><h3>סימולציית פסיכומטרי (כמותי + מילולי)</h3><p class="small mute">40 שאלות · 40 דקות · 20 כמותי מכל הנושאים ו־20 מילולי</p><button class="btn wide sun" data-act="sim:psy">להתחיל</button></div>
   <div class="card"><h3>מבחן עצמי</h3><label for="stA">תחום</label><select id="stA"><option value="en">אנגלית</option><option value="q">כמותי</option><option value="v">מילולי</option><option value="mix">מעורב</option></select>
   <label for="stN">מספר שאלות</label><select id="stN"><option>10</option><option selected>15</option><option>20</option></select>
@@ -501,30 +545,38 @@ function startSes(o){PEND=null;SES=Object.assign({i:0,ans:Array(o.qs.length).fil
   document.body.classList.add('insession');clearInterval(TMR);
   if(SES.mode==='exam'&&SES.time){SES.end=Date.now()+SES.time*1000;TMR=setInterval(tick,1000)}
   drawSes();window.scrollTo(0,0)}
-function tick(){if(!SES||SES.done){clearInterval(TMR);return}if(!SES.end)return;const l=Math.max(0,Math.round((SES.end-Date.now())/1000));const e=$('#timer');if(e){e.textContent=`${Math.floor(l/60)}:${pad(l%60)}`;e.classList.toggle('low',l<120)}if(!l){toast('הזמן נגמר');finishExam()}}
+function tick(){if(!SES||SES.done){clearInterval(TMR);return}if(!SES.end)return;const l=Math.max(0,Math.round((SES.end-Date.now())/1000));const e=$('#timer');if(e){e.textContent=`${Math.floor(l/60)}:${pad(l%60)}`;e.classList.toggle('low',l<120)}if(!l){document.querySelectorAll('.modal').forEach(m=>m.remove());if(SES.chs&&SES.ch<SES.chs.length-1){toast('הזמן לפרק נגמר, עוברים לפרק הבא');nextCh()}else{toast('הזמן נגמר');finishExam()}}}
+const curCh=()=>SES&&SES.chs?SES.chs[SES.ch]:null;
+function nextCh(){const s=SES;hush();s.ch++;const c=s.chs[s.ch];s.i=c.from;s.end=Date.now()+c.time*1000;drawSes();window.scrollTo(0,0)}
+function askNextCh(){const s=SES,c=curCh();if(!c||s.ch>=s.chs.length-1)return;const un=s.ans.slice(c.from,c.from+c.n).filter(x=>x===null).length;const m=modal(`<h3>לעבור לפרק הבא?</h3><p>${un?`${un===1?'שאלה אחת':un+' שאלות'} בלי תשובה, ואין קנס על ניחוש. `:''}אי אפשר לחזור לפרק הזה, והזמן שנשאר לא עובר הלאה.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להישאר בפרק</button><button class="btn" id="doNx">לפרק הבא</button></div>`);m.querySelector('#doNx').onclick=()=>{m.remove();if(SES===s&&curCh()===c)nextCh()}}
 function qCard(q,i,showAns,chosen){
   let h='';
   if(q.pass)h+=`<details class="card" open><summary>${esc(q.pass.title)}</summary><div class="passage en">${esc(q.pass.text)}</div></details>`;
-  if(q.listen)h+=`<div class="card"><b>קטע שמע: ${esc(q.listen.title)}</b><div class="row" style="margin-top:10px">${sayBtn(q.listen.text,' השמעה')}${sayBtn(q.listen.text,' לאט',0.7)}</div>${showAns?`<details style="margin-top:8px"><summary>תמליל</summary><div class="passage en">${esc(q.listen.text)}</div></details>`:''}</div>`;
+  if(q.listen)h+=`<div class="card"><b>קטע שמע: ${esc(q.listen.title)}</b><div class="row" style="margin-top:10px">${sayBtn(q.listen.text,' השמעה')}${!showAns&&SES&&SES.mode==='exam'?'':sayBtn(q.listen.text,' לאט',0.7)}</div>${showAns?`<details style="margin-top:8px"><summary>תמליל</summary><div class="passage en">${esc(q.listen.text)}</div></details>`:''}</div>`;
   h+=`<div class="card"><div class="row" style="justify-content:space-between"><span class="pill">${esc(q.kind||TOPN[q.t]||'')}</span>${q.say&&(showAns||q.wordSay)&&!q.listenWord?sayBtn(q.say):''}</div>`;
   if(q.listenWord)h+=`<div class="row" style="margin:14px 0">${sayBtn(q.listenWord,' השמעה')}${sayBtn(q.listenWord,' לאט',0.6)}${showAns?`<b class="en" style="font-size:22px">${esc(q.listenWord)}</b>`:''}</div>`;
-  if(q.inp)h+=inpHTML(q,showAns,chosen);else h+=`<div class="q">${q.prompt}</div><div class="opts">${q.opts.map((o,j)=>{let c='';if(showAns){if(j===q.a)c='right';else if(j===chosen)c='wrong'}else if(j===chosen)c='sel';return`<button class="opt ${c}" data-opt="${j}" ${showAns?'disabled':''}><span class="n">${j+1}</span><span style="flex:1">${o}</span></button>`}).join('')}</div>`;
+  if(q.write)h+=writeHTML(q,chosen);else if(q.inp)h+=inpHTML(q,showAns,chosen);else h+=`<div class="q">${q.prompt}</div><div class="opts">${q.opts.map((o,j)=>{let c='';if(showAns){if(j===q.a)c='right';else if(j===chosen)c='wrong'}else if(j===chosen)c='sel';return`<button class="opt ${c}" data-opt="${j}" ${showAns?'disabled':''}><span class="n">${j+1}</span><span style="flex:1">${o}</span></button>`}).join('')}</div>`;
   if(showAns)h+=`<div class="explain"><b>${isRight(q,chosen)?'נכון!':chosen===null?'לא נענתה':'לא נכון'}</b><div>${q.ex||''}</div></div>`;
   return h+'</div>';
 }
 function inpHTML(q,showAns,ch){let h=`<div class="q">${q.prompt}</div>`;
  if(showAns){const ok=isRight(q,ch);h+=`<div class="opt ${ok?'right':'wrong'}"><span class="en" style="flex:1">${esc(ch||'')}</span></div>`;if(!ok)h+=`<div class="opt right" style="margin-top:8px"><span class="en" style="flex:1">${esc(q.word)}</span></div>`}
- else h+=`<input id="spin" class="en" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="type the word"><button class="btn wide" data-act="chk" style="margin-top:10px">בדיקה</button>`;
+ else h+=`<input id="spin" value="${SES&&SES.mode==='exam'?esc(ch||''):''}" class="en" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="type the word">${SES&&SES.mode==='exam'?'':'<button class="btn wide" data-act="chk" style="margin-top:10px">בדיקה</button>'}`;
  return h}
+const wcTxt=t=>{const n=wcount(t);return`<b style="color:var(--${n>=WMIN&&n<=WMAX?'ok':'bad'})">${n} מילים</b> <span class="mute">מתוך ${WMIN} עד ${WMAX}</span>`};
+function writeHTML(q,ch){return`<div class="q">${q.prompt}</div><div class="small" id="wcnt" style="margin-bottom:8px">${wcTxt(ch)}</div><textarea id="wrin" class="en" rows="11" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Write here">${esc(ch||'')}</textarea>`}
+function essayCard(q,a){const n=wcount(a);return`<div class="card"><h3>החיבור שלך</h3><div class="en small mute" style="margin:6px 0">${esc(q.task)}</div>${n?`<div class="small" style="margin-bottom:8px">${wcTxt(a)}</div><div class="passage en" style="white-space:pre-wrap">${esc(a)}</div><button class="btn alt" data-act="copyes" data-txt="${esc(q.task+'\n\n'+a)}">העתקה, כדי לשלוח לבדיקה</button>`:'<p class="mute">לא נכתב חיבור.</p>'}<h3 style="margin-top:16px">לבדוק לבד</h3><ul class="small"><li>יש משפט פתיחה עם דעה ברורה?</li><li>יש שני נימוקים, ולפחות דוגמה אחת?</li><li>יש מילות קישור ומשפט סיכום?</li><li>הפעלים מתאימים לנושא ולזמן (he goes, they go)?</li></ul><details><summary>חיבור לדוגמה (${wcount(q.sample)} מילים)</summary><div class="passage en" style="margin-top:8px">${esc(q.sample)}</div></details><p class="small mute">האפליקציה לא נותנת ציון לכתיבה, רק סופרת מילים.</p></div>`}
 function doChk(){const i=$('#spin');if(!i||!i.value.trim()){toast('הקלידי את המילה קודם');return}answer(i.value)}
 function drawSes(){
-  const s=SES,q=s.qs[s.i],n=s.qs.length,ch=s.ans[s.i];
+  const s=SES,q=s.qs[s.i],ch=s.ans[s.i],C=curCh(),f=C?C.from:0,n=C?f+C.n:s.qs.length,multi=C&&s.chs.length>1,lastCh=!C||s.ch===s.chs.length-1;
   const showAns=s.mode==='practice'&&ch!==null;
-  let h=`<div class="sbar"><button class="iconbtn" data-act="quit" aria-label="יציאה">✕</button><div style="flex:1"><b>${esc(s.title)}</b><div class="bar" style="height:8px;margin-top:4px"><div style="width:${(s.i+(showAns?1:0))/n*100}%"></div></div></div>${s.mode==='exam'&&s.time?'<span class="timer" id="timer"></span>':''}<span class="small mute">${s.i+1}/${n}</span></div>`;
-  if(s.mode==='exam')h+=`<div class="dots">${s.qs.map((_,j)=>`<button data-jump="${j}" class="${s.ans[j]!==null?'ans':''} ${j===s.i?'cur':''}">${j+1}</button>`).join('')}</div>`;
+  let h=`<div class="sbar"><button class="iconbtn" data-act="quit" aria-label="יציאה">✕</button><div style="flex:1"><b>${esc(s.title)}</b><div class="bar" style="height:8px;margin-top:4px"><div style="width:${(s.i-f+(showAns?1:0))/(n-f)*100}%"></div></div></div>${s.mode==='exam'&&s.time?'<span class="timer" id="timer"></span>':''}<span class="small mute">${s.i-f+1}/${n-f}</span></div>`;
+  if(multi)h+=`<div class="row" style="margin-bottom:8px"><span class="pill">פרק ${s.ch+1} מתוך ${s.chs.length}</span><b>${C.name}</b>${C.pilot?'<span class="small mute">ניסיוני, לא נכנס להערכה</span>':''}</div>`;
+  if(s.mode==='exam'&&n-f>1)h+=`<div class="dots">${s.qs.slice(f,n).map((_,k)=>{const j=f+k;return`<button data-jump="${j}" class="${s.ans[j]!==null?'ans':''} ${j===s.i?'cur':''}">${k+1}</button>`}).join('')}</div>`;
   h+=qCard(q,s.i,showAns,ch);
   if(s.mode==='practice'){if(showAns)h+=`<button class="btn wide" data-act="next">${s.i<n-1?'הבא':'לסיכום'}</button>`}
-  else h+=`<div class="row"><button class="btn ghost" data-act="prev" ${s.i?'':'disabled'} style="flex:1">הקודם</button>${s.i<n-1?`<button class="btn" data-act="next" style="flex:1">הבא</button>`:`<button class="btn sun" data-act="submit" style="flex:1">הגשה</button>`}</div>${s.i<n-1?`<button class="btn ghost wide" data-act="submit" style="margin-top:10px">הגשת המבחן</button>`:''}`;
+  else{const E=lastCh?['submit','sun',multi||!C?'הגשת המבחן':'הגשה']:['nextch','sun','לפרק הבא'];
+   h+=`<div class="row">${n-f>1?`<button class="btn ghost" data-act="prev" ${s.i>f?'':'disabled'} style="flex:1">הקודם</button>`:''}${s.i<n-1?`<button class="btn" data-act="next" style="flex:1">הבא</button>`:`<button class="btn ${E[1]}" data-act="${E[0]}" style="flex:1">${E[2]}</button>`}</div>${s.i<n-1?`<button class="btn ghost wide" data-act="${E[0]}" style="margin-top:10px">${E[2]}</button>`:''}`}
   $('#app').innerHTML=h;if(SES.lastI!==s.i){SES.lastI=s.i;enter()}tick();if(q.inp&&!showAns){const i=$('#spin');if(i)i.focus()}
   if(S.autoSay&&!showAns&&(q.listenWord||q.wordSay))setTimeout(()=>say(q.listenWord||q.wordSay),250);
 }
@@ -539,21 +591,27 @@ function finishPractice(){
   <div class="row" style="justify-content:center"><button class="btn" data-act="again">עוד סבב</button><button class="btn ghost" data-act="home">סיום</button></div></div>
   ${reviewList(s)}`;celebrate();
 }
-function reviewList(s){const wr=s.qs.map((q,i)=>[q,s.ans[i]]).filter(([q,a])=>!isRight(q,a));return wr.length?`<h3 style="margin:16px 0 10px">טעויות לחזרה (${wr.length})</h3>`+wr.map(([q,a])=>`<details class="card"><summary><span style="flex:1">${q.prompt.replace(/<[^>]+>/g,' ').slice(0,90)}</span></summary>${qCard(q,0,true,a)}</details>`).join(''):'<p class="mute" style="text-align:center">אפס טעויות. מושלם.</p>'}
+function reviewList(s){const wr=s.qs.map((q,i)=>[q,s.ans[i]]).filter(([q,a])=>!q.write&&!isRight(q,a));return wr.length?`<h3 style="margin:16px 0 10px">טעויות לחזרה (${wr.length})</h3>`+wr.map(([q,a])=>`<details class="card"><summary><span style="flex:1">${q.prompt.replace(/<[^>]+>/g,' ').slice(0,90)}</span></summary>${qCard(q,0,true,a)}</details>`).join(''):'<p class="mute" style="text-align:center">אפס טעויות. מושלם.</p>'}
+/* One answered exam question. A writing task is saved as an essay, and counts toward the day once it has enough words. */
+function recQ(q,a){if(a===null)return;if(q.write){const n=wcount(a);if(n>=20&&!JM()){S.essays=[...(S.essays||[]),{d:dkey(),p:q.task,x:a}].slice(-30);save()}if(n>=WMIN)record('en.wr',true);return}const ok=isRight(q,a);record(q.t,ok);if(q.wid)grade(q.wid,ok)}
+function chTable(s){return`<div class="card"><h3>לפי פרקים</h3><div class="list">${s.chs.map((c,i)=>{const qs=s.qs.slice(c.from,c.from+c.n),k=qs.filter((q,j)=>isRight(q,s.ans[c.from+j])).length;return`<div class="it"><span style="flex:1">${i+1}. ${c.name}${c.pilot?' <span class="small mute">(ניסיוני)</span>':''}</span><b>${c.k==='en.wr'?`${wcount(s.ans[c.from])} מילים`:`${k}/${c.n}`}</b></div>`}).join('')}</div></div>`}
 function finishExam(){
   const s=SES;if(!s||s.done)return;s.done=true;clearInterval(TMR);
   const secs={en:{c:0,n:0},q:{c:0,n:0},v:{c:0,n:0}};
-  s.qs.forEach((q,i)=>{const ok=isRight(q,s.ans[i]);secs[q.area].n++;if(ok)secs[q.area].c++;if(s.ans[i]!==null){record(q.t,ok);if(q.wid)grade(q.wid,ok)}});
+  /* experimental chapters stay out of the score estimate */
+  s.qs.forEach((q,i)=>{if(!q.pilot){secs[q.area].n++;if(isRight(q,s.ans[i]))secs[q.area].c++}recQ(q,s.ans[i])});hush();
+  const essays=s.qs.map((q,i)=>q.write?essayCard(q,s.ans[i]):'').join('');
   if(!s.sprint&&!JM())S.sims.push({d:dkey(),title:s.title,secs,min:Math.round((Date.now()-s.t0)/6e4)});save();
   const E=secs.en.n?est(secs.en.c,secs.en.n):null,Q=secs.q.n?est(secs.q.c,secs.q.n):null,Vv=secs.v.n?est(secs.v.c,secs.v.n):null;
-  const c=secs.en.c+secs.q.c+secs.v.c,n=s.qs.length,p=c/n;
-  $('#app').innerHTML=`<div class="card" style="text-align:center"><img src="${p>=.6?proudImg():IMG.sad}" alt="" style="width:140px;aspect-ratio:1;border-radius:50%;object-fit:cover;border:5px solid var(--sun)"><h2 style="margin:12px 0 4px">${c} מתוך ${n} (${Math.round(p*100)}%)</h2><p>${esc(p>=.6?lineOf('proud'):'יונתן קצת מאוכזב, אבל בשביל זה יש סימולציות. רואים איפה הטעויות ומתקנים')}</p></div>
-  ${s.sprint?`<div class="card"><h3>זמן: ${Math.max(1,Math.round((Date.now()-s.t0)/6e4))} דקות</h3><p class="mute small">ספרינטים לא נכנסים להערכת הציון. הם בשביל קצב.</p></div>`:`<div class="card"><h3>הערכת ציון לסימולציה הזו</h3>${n>=15?estBlock(E,Vv,Q):'<p class="mute">פחות מ־15 שאלות זה מעט מדי להערכה. במבחן ארוך יותר תופיע הערכה.</p>'}${ESTNOTE}</div>`}
-  <div class="row"><button class="btn" data-act="home">לדף הבית</button><button class="btn ghost" data-go="tests">למבחנים</button></div>${reviewList(s)}`;
+  const c=secs.en.c+secs.q.c+secs.v.c,n=secs.en.n+secs.q.n+secs.v.n,p=n?c/n:1;
+  $('#app').innerHTML=`<div class="card" style="text-align:center"><img src="${p>=.6?proudImg():IMG.sad}" alt="" style="width:140px;aspect-ratio:1;border-radius:50%;object-fit:cover;border:5px solid var(--sun)"><h2 style="margin:12px 0 4px">${n?`${c} מתוך ${n} (${Math.round(p*100)}%)`:'סיימת את המטלה'}</h2><p>${esc(p>=.6?lineOf('proud'):'יונתן קצת מאוכזב, אבל בשביל זה יש סימולציות. רואים איפה הטעויות ומתקנים')}</p></div>
+  ${s.sprint?`<div class="card"><h3>זמן: ${Math.max(1,Math.round((Date.now()-s.t0)/6e4))} דקות</h3><p class="mute small">ספרינטים ופרקים בודדים לא נכנסים להערכת הציון. הם בשביל קצב.</p></div>`:`<div class="card"><h3>הערכת ציון לסימולציה הזו</h3>${n>=15?estBlock(E,Vv,Q):'<p class="mute">פחות מ־15 שאלות זה מעט מדי להערכה. במבחן ארוך יותר תופיע הערכה.</p>'}${ESTNOTE}</div>`}
+  ${s.chs&&s.chs.length>1?chTable(s):''}${essays}
+  <div class="row"><button class="btn" data-act="home">לדף הבית</button><button class="btn ghost" data-go="tests">למבחנים</button></div>${n?reviewList(s):''}`;
   document.body.classList.remove('insession');drawNav('tests');window.scrollTo(0,0);setTimeout(celebrate,600);
 }
 /* Leaving a practice round keeps the questions already answered in it. Flashcards are not counted when left early. */
-function endSes(){if(SES&&SES.mode==='exam'&&!SES.done)SES.qs.forEach((q,i)=>{if(SES.ans[i]!==null){record(q.t,isRight(q,SES.ans[i]));if(q.wid)grade(q.wid,isRight(q,SES.ans[i]))}});PEND=null;SES=null;clearInterval(TMR);document.body.classList.remove('insession');try{speechSynthesis.cancel()}catch(e){}}
+function endSes(){if(SES&&SES.mode==='exam'&&!SES.done)SES.qs.forEach((q,i)=>recQ(q,SES.ans[i]));PEND=null;SES=null;clearInterval(TMR);document.body.classList.remove('insession');hush()}
 
 /* ---------- flashcards ---------- */
 let FC=null;
@@ -587,7 +645,7 @@ function route(){
 function go(h){if(location.hash==='#'+h)route();else location.hash=h;window.scrollTo(0,0)}
 let lastRun=null;
 function run(kind,n=10){if(kind==='en.hard'&&!W.some(w=>(S.words[w.id]||{}).bad>0)){toast('עוד אין מילים קשות. מילים שתטעי בהן יופיעו כאן');return}lastRun=[kind,n];if(!JM()){S.last=kind;save()}startSes({title:RUNT[kind]||'תרגול',qs:build(kind,n),mode:'practice'})}
-function sprint(kind){const n={'en.sc':12,'en.rs':8,'v.hw':12}[kind]||10;const qs=build(kind,n);startSes({title:'ספרינט · '+(RUNT[kind]||''),qs,mode:'exam',time:kind==='en.rc'?360:Math.round(qs.length*45),sprint:true})}
+function sprint(kind){const n={'en.sc':12,'en.rs':8,'v.hw':12}[kind]||10;const qs=build(kind,n);startSes({title:'ספרינט · '+(RUNT[kind]||''),qs,mode:'exam',time:kind==='en.rc'?420:Math.round(qs.length*45),sprint:true})}
 document.addEventListener('click',e=>{
   const th=e.target.closest('[data-theme-set]');if(th){const t=th.dataset.themeSet;try{localStorage.setItem('stav-psy-theme',t)}catch(err){}applyTheme(t);document.querySelectorAll('.thm').forEach(x=>x.classList.toggle('on',x===th));return}
   const sb=e.target.closest('[data-say]');if(sb){say(sb.dataset.say,sb.dataset.rate?+sb.dataset.rate:undefined);return}
@@ -611,13 +669,16 @@ document.addEventListener('click',e=>{
   if(a.startsWith('flashu:'))return startFlash(+a.slice(7));
   if(a==='flip'){if(!FC)return;FC.flip=!FC.flip;$('#fcard').classList.toggle('on',FC.flip);if(FC.flip)$('#fcbtns').classList.add('show');return}
   if(a==='fc0'||a==='fc1')return fcGrade(a==='fc1');
-  if(a==='next'){if(SES.i<SES.qs.length-1){SES.i++;drawSes();window.scrollTo(0,0)}else finishPractice();return}
-  if(a==='prev'){SES.i--;drawSes();return}
-  if(a==='submit'){const un=SES.ans.filter(x=>x===null).length;if(un){const m=modal(`<h3>להגיש?</h3><p>${un} שאלות בלי תשובה. בבחינה אין קנס על ניחוש, אז עדיף לנחש.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>חזרה למבחן</button><button class="btn" id="doSub">הגשה</button></div>`);m.querySelector('#doSub').onclick=()=>{m.remove();finishExam()}}else finishExam();return}
+  if(a==='next'){const c0=curCh();if(c0&&SES.i>=c0.from+c0.n-1)return;if(SES.i<SES.qs.length-1){SES.i++;drawSes();window.scrollTo(0,0)}else finishPractice();return}
+  if(a==='prev'){const c0=curCh();if(SES.i<=(c0?c0.from:0))return;SES.i--;drawSes();return}
+  if(a==='submit'){const c0=curCh(),un=(c0?SES.ans.slice(c0.from,c0.from+c0.n):SES.ans).filter(x=>x===null).length;if(un){const m=modal(`<h3>להגיש?</h3><p>${c0&&c0.k==='en.wr'?'עוד לא כתבת כלום.':`${un===1?'שאלה אחת':un+' שאלות'} בלי תשובה. בבחינה אין קנס על ניחוש, אז עדיף לנחש.`}</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>חזרה למבחן</button><button class="btn" id="doSub">הגשה</button></div>`);m.querySelector('#doSub').onclick=()=>{m.remove();finishExam()}}else finishExam();return}
   if(a==='quit'){if(FC){go('home');return}if(SES&&SES.mode==='exam'&&!SES.done){const m=modal(`<h3>לצאת מהמבחן?</h3><p>השאלות שכבר ענית עליהן נספרות ליעד של היום. המבחן עצמו לא יישמר ולא ייכנס להערכת הציון.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('tests')};return}if(SES&&SES.ans.some(x=>x!==null)&&!SES.done){const m=modal(`<h3>לצאת באמצע?</h3><p>השאלות שכבר ענית עליהן נספרות ליעד של היום. הסבב עצמו נסגר ולא נשמר כסבב שהושלם.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>להמשיך</button><button class="btn" id="doQ">יציאה</button></div>`);m.querySelector('#doQ').onclick=()=>{m.remove();go('home')};return}go('home');return}
   if(a==='again'){if(lastRun)run(...lastRun);return}
   if(a==='home')return go('home');
-  if(a==='sim:en'){startSes({title:'סימולציית אמירנט',qs:amirnetSim(),mode:'exam',time:25*60});return}
+  if(a==='sim:en'||a==='sim:encore'){startChs('סימולציית אמירנט',amirnetSim(a==='sim:en'));return}
+  if(a.startsWith('chap:')){const k=a.slice(5);startChs('פרק '+CH[k][0],mkChs([[k,chQs(k)]]),{sprint:true});return}
+  if(a==='nextch'){askNextCh();return}
+  if(a==='copyes'){const t=b.dataset.txt;navigator.clipboard.writeText(t).then(()=>toast('החיבור הועתק'),()=>toast('לא הצלחתי להעתיק'));return}
   if(a==='sim:psy'){startSes({title:'סימולציית פסיכומטרי',qs:psySim(),mode:'exam',time:40*60});return}
   if(a==='selftest'){const ar=$('#stA').value,n=+$('#stN').value,t=$('#stT').checked;let qs;
     if(ar==='en')qs=shuf([...build('en.sc',Math.ceil(n*.6)),...shuf(RESTATE).slice(0,Math.ceil(n*.4)).map(rsq)]).slice(0,n);
@@ -630,14 +691,14 @@ document.addEventListener('click',e=>{
   if(a==='restore'){try{const o=JSON.parse(decodeURIComponent(escape(atob($('#bkIn').value.trim()))));if(!o||typeof o!=='object'||!o.days)throw 0;S=Object.assign({},DEF,o);migrate();save();toast('שוחזר בהצלחה');go('home')}catch(err){toast('הקוד לא תקין')}return}
   if(a==='syncnow'){setSync('connecting');dirty=true;pull();return}
   if(a.startsWith('reset:')){const all=a==='reset:all';const m=modal(`<h3>${all?'לאפס את כל ההתקדמות?':'לאפס את המילים?'}</h3><p>${all?'הרצף, המילים, הדיוק בנושאים, המבחנים והציונים יימחקו.':'כל המילים יחזרו להיות חדשות.'} אי אפשר לבטל את זה.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>ביטול</button><button class="btn" id="doReset" style="background:var(--bad)">כן, לאפס</button></div>`);
-    m.querySelector('#doReset').onclick=()=>{m.remove();if(all){const keep={goal:S.goal,goals:S.goals,exam:S.exam,autoSay:S.autoSay,rate:S.rate,remind:S.remind,newPerDay:S.newPerDay};S=Object.assign({},DEF,{days:{},topics:{},words:{},sims:[],official:[],celebrated:{}},keep);S.last=undefined}else S.words={};save();toast(all?'כל ההתקדמות אופסה':'המילים אופסו');go(all?'home':'settings')};return}
+    m.querySelector('#doReset').onclick=()=>{m.remove();if(all){const keep={goal:S.goal,goals:S.goals,exam:S.exam,autoSay:S.autoSay,rate:S.rate,remind:S.remind,newPerDay:S.newPerDay};S=Object.assign({},DEF,{days:{},topics:{},words:{},sims:[],official:[],celebrated:{},essays:[]},keep);S.last=undefined}else S.words={};save();toast(all?'כל ההתקדמות אופסה':'המילים אופסו');go(all?'home':'settings')};return}
 });
-document.addEventListener('input',e=>{if(e.target.id==='wsearch'){wf.q=e.target.value;drawWords()}});
+document.addEventListener('input',e=>{if(SES&&SES.mode==='exam'&&!SES.done&&(e.target.id==='spin'||e.target.id==='wrin')){const v=e.target.value;SES.ans[SES.i]=v.trim()?v:null;const d=document.querySelector('.dots .cur');if(d)d.classList.toggle('ans',!!v.trim());if(e.target.id==='wrin')$('#wcnt').innerHTML=wcTxt(v);return}if(e.target.id==='wsearch'){wf.q=e.target.value;drawWords()}});
 document.addEventListener('change',e=>{const id=e.target.id;
   if(id==='sJM'){try{localStorage.setItem(JKEY,e.target.checked?'1':'0')}catch(err){}applyJM();toast(e.target.checked?'מצב יונתן פעיל. שום דבר לא נרשם':'מצב יונתן כבוי. התרגול נרשם כרגיל')}
   if(id.startsWith('sGoal_')){const ar=id.slice(6);S.goals=Object.assign({},S.goals,{[ar]:+e.target.value});stampSet('goals');const td=S.days[dkey()];if(td)td.G=Object.assign({},S.goals);save();toast(S.goals[ar]?`היעד ל${AREAN[ar]}: ${S.goals[ar]} תרגולים ביום. נשאר כך עד שמשנים`:`אין יעד ל${AREAN[ar]}. התרגולים עדיין נספרים`)}if(id==='sExam'){S.exam=e.target.value;stampSet('exam');save()}if(id==='sSay'){S.autoSay=e.target.checked;stampSet('autoSay');save()}if(id==='sRate'){S.rate=+e.target.value;stampSet('rate');save()}
   if(id==='sRem'){S.remind=e.target.value||'20:00';save();$('#calLink').href=calURL()}});
-document.addEventListener('keydown',e=>{if(FC&&!SES&&e.target.tagName!=='INPUT'){if(e.key===' '||e.key==='Enter'){e.preventDefault();const c=$('#fcard');if(c)c.click()}else if(FC.flip&&(e.key==='ArrowLeft'||e.key==='1'))fcGrade(false);else if(FC.flip&&(e.key==='ArrowRight'||e.key==='2'))fcGrade(true);return}if(!SES||SES.done)return;if(e.target.id==='spin'){if(e.key==='Enter'){e.preventDefault();doChk()}return}if(e.target.tagName==='INPUT')return;if(/^[1-4]$/.test(e.key))answer(+e.key-1);else if(e.key==='Enter'&&SES.mode==='practice'&&SES.ans[SES.i]!==null){const nb=document.querySelector('[data-act=next]');if(nb)nb.click()}});
+document.addEventListener('keydown',e=>{if(FC&&!SES&&e.target.tagName!=='INPUT'){if(e.key===' '||e.key==='Enter'){e.preventDefault();const c=$('#fcard');if(c)c.click()}else if(FC.flip&&(e.key==='ArrowLeft'||e.key==='1'))fcGrade(false);else if(FC.flip&&(e.key==='ArrowRight'||e.key==='2'))fcGrade(true);return}if(!SES||SES.done)return;if(e.target.id==='spin'){if(e.key==='Enter'){e.preventDefault();if(SES.mode==='practice')doChk();else{const nb=document.querySelector('[data-act=next]');if(nb)nb.click()}}return}if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName)||SES.qs[SES.i].write)return;if(/^[1-4]$/.test(e.key))answer(+e.key-1);else if(e.key==='Enter'&&SES.mode==='practice'&&SES.ans[SES.i]!==null){const nb=document.querySelector('[data-act=next]');if(nb)nb.click()}});
 window.addEventListener('hashchange',route);
 /* no zoom: Safari ignores user-scalable, so block pinch gestures too */
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));

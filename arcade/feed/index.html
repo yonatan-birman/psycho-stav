@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>רק ביס</title>
+<meta name="description" content="אוכל נופל מהשמיים. סתיו פותחת פה.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffdfae">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="רק ביס">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="../shared/kit.css">
+<link rel="stylesheet" href="feed.css">
+</head>
+<body>
+<canvas class="game" id="game" aria-label="רק ביס: גוררים את סתיו אל האוכל"></canvas>
+<div id="ui">
+  <nav class="corner">
+    <a class="icon-btn" href="../../#break" aria-label="חזרה למצב הפסקה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4.5l8 7M6.5 10v9.5h11V10M10.3 19.5v-5h3.4v5"/></svg></a>
+    <button class="icon-btn" id="mute" type="button" aria-label="השתקת צלילים" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
+  </nav>
+
+  <section class="overlay" id="start">
+    <h1>רק ביס</h1>
+    <p class="tag">השקר הכי נפוץ בכל מסעדה</p>
+    <div class="how">
+      <p>סתיו, תגררי את האצבע ימינה ושמאלה</p>
+      <div class="legend"><span><canvas id="lgood"></canvas>לאכול</span><span><canvas id="lbad"></canvas>לברוח</span></div>
+    </div>
+    <p class="best" id="startBest" hidden></p>
+    <button class="btn play" id="play" type="button">תביאו לאכול</button>
+  </section>
+
+  <section class="overlay" id="pause" hidden>
+    <div class="card"><h2>הפסקה בין מנות</h2><p>האוכל קפא באוויר. הוא מחכה לך.</p></div>
+    <button class="btn play" id="resume" type="button">ממשיכים לאכול</button>
+  </section>
+
+  <section class="overlay" id="over" hidden>
+    <div class="card" role="status">
+      <span class="ribbon" id="record" hidden>שיא חדש!</span>
+      <p class="line" id="line"></p>
+      <div class="big" id="score">0</div>
+      <p class="stats" id="stats"></p>
+    </div>
+    <button class="btn play" id="again" type="button">עוד סיבוב</button>
+  </section>
+</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

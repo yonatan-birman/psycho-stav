@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Stav Stack</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="נגיעה אחת, שכבה אחת, מגדל המבורגר אחד לירח.">
+<meta name="theme-color" content="#ffeccb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Stav Stack">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="../shared/kit.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas class="game" id="c" aria-label="Stav Stack"></canvas>
+
+<div class="hud">
+  <a class="icon-btn" href="../../#break" aria-label="חזרה למצב הפסקה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5M6.5 10v9.5h11V10M10 19.5v-5h4v5"/></svg></a>
+  <div class="score" id="score" hidden>
+    <b id="num">0</b>
+    <span id="best"></span>
+    <i class="pips" id="pips" aria-hidden="true"><u></u><u></u><u></u><u></u><u></u></i>
+  </div>
+  <button class="icon-btn" id="mute" type="button" aria-label="השתקה"></button>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<section class="overlay start" id="start">
+  <div class="head" id="startHead">
+    <h1 dir="ltr">Stav Stack</h1>
+    <p>נגיעה אחת מפילה שכבה. תכווני למרכז.</p>
+  </div>
+  <div class="foot" id="startFoot">
+    <button class="btn" id="play" type="button">יאללה, לערום</button>
+    <p class="small" id="startBest"></p>
+  </div>
+</section>
+
+<section class="overlay pause" id="pause" hidden>
+  <div class="card">
+    <h2>המגדל מחכה לך</h2>
+    <p>אף אחד לא נגע בו. בדקנו.</p>
+    <button class="btn" id="resume" type="button">ממשיכים</button>
+  </div>
+</section>
+
+<section class="sheet" id="sheet" aria-hidden="true">
+  <div class="card">
+    <span class="badge" id="badge">שיא חדש!</span>
+    <h2><b id="rNum">0</b> <span id="rUnit">קומות</span></h2>
+    <p class="line" id="rLine"></p>
+    <p class="small" id="rBest"></p>
+    <button class="btn" id="again" type="button">עוד מגדל</button>
+  </div>
+</section>
+<script type="module" src="game.js"></script>
+</body>
+</html>

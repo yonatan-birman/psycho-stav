@@ -398,6 +398,13 @@ function drawNav(cur){const ar=SUBS[cur]?{en:'amirnet',q:'quant',v:'verbal'}[SUB
 
 /* ---------- views ---------- */
 const V={};
+/* break mode: the mini games in arcade/ are separate pages; their home button returns to #break */
+const GAMES=[['melon','Stavmelon','שתי סתיו זהות נפגשות והופכות לסתיו גדולה יותר'],['stack','Stav Stack','מגדל המבורגר בנגיעה אחת, בלי תקרת גובה'],['feed','רק ביס','לתפוס את הטעים, להתחמק מהגרב']];
+const gameBest=k=>{try{return +JSON.parse(localStorage.getItem('stav.'+k+'.best'))||0}catch(e){return 0}};
+V.break=()=>`<div class="top"><h1>מצב הפסקה</h1><button class="iconbtn" data-go="home" aria-label="חזרה">→</button></div>
+  <p class="mute" style="margin:0 0 14px">גם המוח צריך לנשום. בחרי משחק, הלימודים יחכו לך כאן.</p>
+  <div class="modes">${GAMES.map(([k,t,d])=>{const b=gameBest(k);return`<a class="game" href="arcade/${k}/index.html"><img src="arcade/${k}/icon-180.png" alt="" width="76" height="76"><div><b>${t}</b><span>${d}</span>${b?`<span class="gbest">השיא שלך: ${b}</span>`:''}</div></a>`}).join('')}</div>
+  <p class="small mute" style="text-align:center;margin-top:16px">המשחקים לא נספרים ליעד היומי.</p>`;
 const RUNT=Object.assign({quick:'תרגול מהיר','en.listen':'שמיעת מילים','en.hard':'המילים הקשות שלי','q.mix':'כמותי מעורב','v.mix':'מילולי מעורב','en.mix':'אנגלית מעורבת','en.en2he':'מאנגלית לעברית','en.he2en':'מעברית לאנגלית','en.spell':'כתיב','en.scconn':'השלמת מילות קישור','en.rc2':'שני קטעי קריאה','en.lect':'קטע קצר, בינוני וארוך','v.lggen':'סדרים, גילים וקבוצות'},TOPN);
 const SPR=n=>`${n} שאלות ב־${Math.round(n*0.75)} דקות, משוב בסוף`;
 const SUBS={
@@ -496,6 +503,7 @@ V.home=()=>{
   <div class="goals">${AREAS.map(ar=>{const g=S.goals[ar],n=areaN(ar);return g?`<div class="grow${n>=g?' done':''}"><span class="gn">${AREAN[ar]}</span><span class="gv"><b>${n}</b> מתוך ${g}</span><div class="bar"><div style="width:${Math.min(100,n/g*100)}%"></div></div></div>`:`<div class="grow"><span class="gn">${AREAN[ar]}</span><span class="gv"><b>${n}</b> היום</span></div>`}).join('')}</div><div class="week">${week}</div></section>
   <div id="dwrap">${dailyCard()}</div>
   <div class="card"><h3>מה כדאי עכשיו</h3><div class="modes" style="margin-top:10px">${suggestions().map(x=>modeBtn(x.act,x.t,x.b)).join('')}</div></div>
+  <a class="game brk" href="#break"><div class="gics">${GAMES.map(([k])=>`<img src="arcade/${k}/icon-180.png" alt="" width="44" height="44">`).join('')}</div><div><b>מצב הפסקה</b><span>שלושה משחקים קטנים להתרעננות</span></div></a>
   ${dl!==null&&dl>=0?`<div class="card row" style="justify-content:space-between"><div><b>${dl} ימים</b> <span class="mute">עד הבחינה</span></div><span class="pill">${dl>60?'יש זמן, אבל כל יום נחשב':dl>14?'שלב הסימולציות':'ישורת אחרונה'}</span></div>`:''}
   <h3 style="margin:18px 0 10px">הנושאים</h3><div class="grid">
    ${area('amirnet','c1','Aa','אמירנט (אנגלית)','אוצר מילים · השלמת משפטים · ניסוח מחדש · הבנת הנקרא · פרקים ניסיוניים','en')}
@@ -718,6 +726,7 @@ document.addEventListener('change',e=>{const id=e.target.id;
   if(id==='sRem'){S.remind=e.target.value||'20:00';save();$('#calLink').href=calURL()}});
 document.addEventListener('keydown',e=>{if(FC&&!SES&&e.target.tagName!=='INPUT'){if(e.key===' '||e.key==='Enter'){e.preventDefault();const c=$('#fcard');if(c)c.click()}else if(FC.flip&&(e.key==='ArrowLeft'||e.key==='1'))fcGrade(false);else if(FC.flip&&(e.key==='ArrowRight'||e.key==='2'))fcGrade(true);return}if(!SES||SES.done)return;if(e.target.id==='spin'){if(e.key==='Enter'){e.preventDefault();if(SES.mode==='practice')doChk();else{const nb=document.querySelector('[data-act=next]');if(nb)nb.click()}}return}if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName)||SES.qs[SES.i].write)return;if(/^[1-4]$/.test(e.key))answer(+e.key-1);else if(e.key==='Enter'&&SES.mode==='practice'&&SES.ans[SES.i]!==null){const nb=document.querySelector('[data-act=next]');if(nb)nb.click()}});
 window.addEventListener('hashchange',route);
+window.addEventListener('pageshow',e=>{if(e.persisted&&location.hash==='#break')route()});
 /* no zoom: Safari ignores user-scalable, so block pinch gestures too */
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});

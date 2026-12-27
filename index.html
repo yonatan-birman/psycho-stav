@@ -186,6 +186,13 @@ body{transition:background-color .3s,color .3s}
 .face .tap{font-size:13px;color:var(--mute);margin-top:6px}
 .fcbtns{display:flex;gap:10px;opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .3s ease .25s,transform .3s ease .25s}
 .fcbtns.show{opacity:1;transform:none;pointer-events:auto}
+/* break mode */
+.game{display:flex;align-items:center;gap:14px;background:var(--card);color:var(--ink);text-decoration:none;border-radius:20px;padding:12px;box-shadow:0 1px 0 var(--line),0 6px 20px -14px rgba(120,40,20,.25);transition:transform .15s ease}
+.game:active{transform:scale(.97)}
+.game>img{flex:none;width:76px;height:76px;border-radius:18px}
+.game b{display:block;font-size:18px}.game span{display:block;font-size:14px;color:var(--mute)}.game .gbest{color:var(--teal);font-weight:700;margin-top:2px}
+.game.brk{padding:14px 16px;margin-bottom:14px}
+.gics{flex:none;display:flex}.gics img{width:44px;height:44px;border-radius:12px;border:2px solid var(--card)}.gics img+img{margin-inline-start:-16px}
 details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .theory li{margin-bottom:6px}
 .theory .f{direction:ltr;unicode-bidi:isolate;font-weight:700;background:var(--sun2);padding:1px 6px;border-radius:6px}

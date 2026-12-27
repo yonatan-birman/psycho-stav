@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Stavmelon</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffe3b8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Stavmelon">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="../shared/kit.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="start">
+<canvas class="game" id="game"></canvas>
+
+<header id="hud">
+  <div class="side">
+    <a class="icon-btn" href="../../#break" aria-label="חזרה למצב הפסקה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.500v-5h4v5"/></svg></a>
+    <button class="icon-btn" id="mute" type="button" aria-label="השתקה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z" fill="currentColor"/><g class="on"><path d="M15.500 9a4.200 4.200 0 0 1 0 6"/><path d="M18 6.500a8 8 0 0 1 0 11"/></g><path class="off" d="m16 9.500 5 5m0-5-5 5"/></svg></button>
+  </div>
+  <div class="score"><b id="score">0</b><span>שיא <i id="best">0</i></span></div>
+  <div class="side end"><div class="next" id="nextbox"><span>הבאה</span><canvas id="next" width="1" height="1"></canvas></div></div>
+</header>
+
+<footer id="strip"><canvas id="evo" role="img" aria-label="כל הדמויות שגילית"></canvas></footer>
+<div id="toast" role="status" hidden><canvas></canvas><div><b dir="ltr"></b><span></span></div></div>
+
+<section class="overlay" id="start">
+  <h1 class="logo"><svg viewBox="0 0 330 88" role="img" aria-label="Stavmelon"><text class="sh" x="165" y="67">Stavmelon</text><text x="165" y="62">Stavmelon</text></svg></h1>
+  <p class="tag">כי סתיו אחת זה אף פעם לא מספיק</p>
+  <canvas id="hero"></canvas>
+  <p class="how">גררי לכוון, עזבי להפיל.<br>שתי סתיו זהות שנוגעות הופכות למשהו חדש.</p>
+  <div class="btns"><button class="btn" id="play" type="button">יאללה, מפילים</button><button class="btn quiet" id="fresh" type="button" hidden>להתחיל מחדש</button></div>
+</section>
+
+<section class="overlay" id="over" hidden>
+  <div class="card">
+    <canvas id="trophy"></canvas>
+    <h2 id="ovTitle"></h2>
+    <div class="big" id="ovScore">0</div>
+    <div class="bestline" id="ovBest"></div>
+    <p id="ovLine"></p>
+    <button class="btn" id="again" type="button">עוד פעם</button>
+  </div>
+</section>
+<script type="module" src="main.js"></script>
+</body>
+</html>

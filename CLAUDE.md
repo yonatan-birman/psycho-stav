@@ -15,6 +15,8 @@ Live site: https://yonatan-birman.github.io/psycho-stav/ (GitHub Pages, deployed
 - `daily.js` - `DAILY`, the dates that have a picture in `img/daily/YYYY-MM-DD.jpg` (see Daily Stav below).
 - `config.js` - Supabase URL and publishable key (public by design).
 - `supabase.sql` - the table and row-level security, for reference.
+- `arcade/` - the break-mode games, generated from the stav_arcade project (see Break mode below). Do not edit by hand.
+- `tools/sync-arcade.mjs` - regenerates `arcade/`.
 - `img/` - Yonatan's photos (`proud.jpg`, `happy.jpg`, `sad.jpg`) and app icons.
 
 ## Language and tone
@@ -53,6 +55,11 @@ Yonatan's rule: practices, tests and simulations must show sentences Stav has no
 
 Yonatan sends Stav an AI picture of her as some object every day. In the app it is a reward: locked (blurred teaser with progress) until the day's goal is met (`met(dkey())`), then a gift card that opens with a shake, 3-2-1 countdown, flash, confetti and an unblur reveal. Seen days are stored in `S.seen['YYYY-MM-DD']` (synced, not recorded in Jonathan mode) and listed in the collection ("האוסף שלי"). Days missed stay locked.
 To add a day: save the image as a JPEG (about 1000px wide) to `img/daily/YYYY-MM-DD.jpg` and add the date to `window.DAILY` in `daily.js`. No image for today means no card.
+
+## Break mode (מצב הפסקה)
+
+The `#break` page (`V.break`, opened from a card on the home page) lists three mini games: Stavmelon, Stav Stack and רק ביס. It is a break, not practice: nothing there counts toward goals, streaks or the synced state. Each game is its own page in `arcade/`, and its home button returns to `#break`. Best scores stay on the device in localStorage (`stav.<game>.best`).
+The source is the separate stav_arcade project. Change the games there, then run `node tools/sync-arcade.mjs <path to stav_arcade>` here and commit.
 
 ## Score estimate
 

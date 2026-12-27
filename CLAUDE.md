@@ -6,11 +6,12 @@ Live site: https://yonatan-birman.github.io/psycho-stav/ (GitHub Pages, deployed
 
 ## Files
 
-- `index.html` - page shell, all CSS (theme tokens, components, animations), loads the scripts in order: `config.js`, `data.js`, `data2.js`, `data3.js`, `data4.js`, `data5.js`, `daily.js`, `app.js`.
+- `index.html` - page shell, all CSS (theme tokens, components, animations), loads the scripts in order: `config.js`, `data.js`, `data2.js`, `data3.js`, `data4.js`, `data5.js`, `data6.js`, `daily.js`, `app.js`.
 - `app.js` - the whole app in one block-scoped script: state, sync, speech, question generators, views, session runner, flashcards, routing.
 - `data.js`, `data2.js` - content banks. `data2.js` appends to the globals that `data.js` defines (`VOCAB_RAW`, `RESTATE`, `PASSAGES`, `LISTEN`, `ANALOGIES`, `LOGIC`, `HEB_WORDS`). All content was written for this app; nothing is copied from official exams.
 - `data3.js` - a second example sentence per word (`EX2_RAW`). `data4.js` - expansion pack: appends more words, second sentences, restatements, passages, listening, analogies, logic and Hebrew words.
 - `data5.js` - exam-format pack: a fifth question per passage, and the banks of the experimental AMIRNET chapters (`LECT`, `LCOMP`, `WFORM`, `GRAM`, `WRITE`).
+- `data6.js` - the sentence-completion sentences (`SC_RAW`, one per word) and groups of near-synonyms that may not be options together (`SC_CLOSE`).
 - `daily.js` - `DAILY`, the dates that have a picture in `img/daily/YYYY-MM-DD.jpg` (see Daily Stav below).
 - `config.js` - Supabase URL and publishable key (public by design).
 - `supabase.sql` - the table and row-level security, for reference.
@@ -32,6 +33,10 @@ Every practice mode must match a real exam question type, or be a direct study t
 - Verbal: analogies, logic. Hebrew vocabulary is a study tool for analogies.
 - Quantitative: topic generators in `QT` (percentages, ratios, equations, averages, motion and work, powers, areas, triangles, probability, number properties, charts and tables). They generate new questions every time.
 - Not built yet: Hebrew reading comprehension (a real verbal question type).
+
+## Practice sentences are never flashcard sentences
+
+Yonatan's rule: practices, tests and simulations must show sentences Stav has not met on the flashcards. Sentence completion draws only from `SC_RAW`. A new vocabulary word needs a line there too, about a different situation from its two flashcard sentences, with one clearly right answer. Questions also do not repeat: `fresh()` serves unseen items first and then the ones seen longest ago, using `S.used` (item ids are bank positions, so only append to banks).
 
 ## State and sync
 

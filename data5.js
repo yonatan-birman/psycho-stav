@@ -55,7 +55,7 @@ able|ability|Her _____ to explain complex ideas simply makes her an excellent te
 able|unable|Because of the storm, the pilot was _____ to land the plane.|הסערה מנעה, אז צריך שלילה: un-.
 responsible|responsibility|Protecting the environment is the _____ of every citizen.|אחרי the צריך שם עצם: אחריות.
 responsible|irresponsible|Leaving small children alone near the water was completely _____.|מעשה שלילי, עם הקידומת ir-.
-globe|global|Climate change is a _____ problem that no country can solve alone.|לפני שם עצם צריך תואר: עולמי.
+globe|global|The bank has a _____ network of offices, from Tokyo to Buenos Aires.|לפני שם עצם צריך תואר: עולמי.
 important|importance|The speaker stressed the _____ of regular exercise.|אחרי the צריך שם עצם: חשיבות.
 develop|development|The rapid _____ of technology has changed the way we work.|אחרי תואר צריך שם עצם: -ment.
 agree|agreement|The two countries signed a peace _____ last year.|חתמו על שם עצם: הסכם.

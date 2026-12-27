@@ -16,7 +16,7 @@ const HEDAY=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
 
 /* ---------- state ---------- */
 const KEY='stav-psy-v1';
-const DEF={goal:20,days:{},topics:{},words:{},sims:[],official:[],exam:'',remind:'20:00',autoSay:false,rate:0.9,celebrated:{},seen:{},newPerDay:10,essays:[]};
+const DEF={goal:20,days:{},topics:{},words:{},sims:[],official:[],exam:'',remind:'20:00',autoSay:false,rate:0.9,celebrated:{},seen:{},newPerDay:10,essays:[],used:{}};
 let S;
 try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=Object.assign({},DEF)}
 /* ---------- server sync (Supabase) ---------- */
@@ -148,19 +148,37 @@ function vq(w,mode){
   if(mode==='listen')return mkQ({t:'en.vocab',area:'en',kind:'הקשבה',prompt:`הקשיבי למילה ובחרי את הפירוש`,listenWord:w.w,opts:[w,...os].map(x=>esc(x.h)),a:0,ex,wid:w.id,say:w.w});
   return mkQ({t:'en.vocab',area:'en',kind:'אוצר מילים',prompt:`מה הפירוש של <b class="en" style="font-size:26px">${esc(w.w)}</b> <span class="pill">${POS[w.p]}</span>`,wordSay:w.w,opts:[w,...os].map(x=>esc(x.h)),a:0,ex,wid:w.id,say:w.w});
 }
+/* Sentence completion uses its own sentences (data6.js), never the ones on the flashcards. */
+const SCS=Object.fromEntries(SC_RAW.trim().split('\n').map(l=>{const i=l.indexOf('|');return[l.slice(0,i),l.slice(i+1)]}));
+const CLOSE={};SC_CLOSE.trim().split('\n').forEach(l=>{const g=l.split(' ');g.forEach(a=>{const c=CLOSE[a]||(CLOSE[a]=new Set());g.forEach(b=>c.add(b))})});
+const hebs=w=>w.h.replace(/\(.*?\)/g,'').split(/[,;]/).map(x=>x.trim()).filter(Boolean);
 function scq(w){
-  const m=w.e.match(/\*(.+?)\*/);const form=m[1];const cap=/^[A-Z]/.test(form);
-  const fix=s=>cap?s[0].toUpperCase()+s.slice(1):s;
-  const os=others(w,3,x=>x.w);
-  return mkQ({t:'en.sc',area:'en',kind:'השלמת משפטים',dir:'ltr',prompt:`<div class="en">${esc(w.e.replace(/\*(.+?)\*/,'_____'))}</div>`,opts:[w,...os].map(x=>`<span class="en">${esc(fix(x.w))}</span>`),a:0,ex:`<div><b class="en">${esc(w.w)}</b>: ${esc(w.h)}</div><div class="small mute" style="margin-top:6px">שאר האפשרויות:</div>${os.map(x=>`<div class="small"><span class="en">${esc(x.w)}</span>: ${esc(x.h)}</div>`).join('')}`,wid:w.id,say:exPlain(w.e)});
+  const raw=SCS[w.w],cap=raw[0]==='_',fix=x=>cap?x[0].toUpperCase()+x.slice(1):x,H=new Set(hebs(w));
+  /* distractors: same part of speech, not close in meaning */
+  const os=shuf(W.filter(x=>x.p===w.p&&x.id!==w.id&&!(CLOSE[w.w]&&CLOSE[w.w].has(x.w))&&!hebs(x).some(h=>H.has(h)))).slice(0,3);
+  /* "a(n)" so that the article does not give the answer away */
+  const show=raw.replace(/\b([Aa])n? _/,'$1(n) _').replace('_','_____');
+  return mkQ({t:'en.sc',u:'sc:'+w.w,area:'en',kind:'השלמת משפטים',dir:'ltr',prompt:`<div class="en">${esc(show)}</div>`,opts:[w,...os].map(x=>`<span class="en">${esc(fix(x.w))}</span>`),a:0,ex:`<div><b class="en">${esc(w.w)}</b>: ${esc(w.h)}</div><div class="small mute" style="margin-top:6px">שאר האפשרויות:</div>${os.map(x=>`<div class="small"><span class="en">${esc(x.w)}</span>: ${esc(x.h)}</div>`).join('')}`,wid:w.id,say:raw.replace('_',fix(w.w))});
+}
+/* No repeats: S.used[bank][id] is the order in which a question was last answered. Unseen questions come first, then the ones seen longest ago.
+   Ids are positions in the banks, so new content must only be appended. */
+const usedAt=(b,id)=>((S.used||{})[b]||{})[id]||0;
+function fresh(b,arr,n){return shuf(arr.map((x,i)=>[x,i])).sort((x,y)=>usedAt(b,x[1])-usedAt(b,y[1])).slice(0,n)}
+function markUsed(q){if(!q.u||JM())return;const i=q.u.indexOf(':'),b=q.u.slice(0,i),id=q.u.slice(i+1);const U=S.used=Object.assign({},S.used);U.n=(U.n||0)+1;U[b]=Object.assign({},U[b],{[id]:U.n});save()}
+const fq=(b,arr,n,f)=>fresh(b,arr,n).map(([x,i])=>Object.assign(f(x),{u:b+':'+i}));
+const fclip=(b,arr,n,one)=>fresh(b,arr,n).flatMap(([p,i])=>clipQs(p,one?[pick(p.qs)]:p.qs).map(q=>Object.assign(q,{u:b+':'+i})));
+function scWords(n,ws=W){
+  const D=new Set(due().map(w=>w.id)),mu=Math.max(0,...W.filter(w=>S.words[w.id]).map(w=>w.u));let d=0;
+  /* among unseen sentences: up to half from words due for review, then the units already started, then the rest */
+  const rank=new Map(shuf(ws).map(w=>[w,D.has(w.id)&&!usedAt('sc',w.w)&&d++<n/2?0:w.u<=mu+1?1:2]));
+  return[...rank.keys()].sort((a,b)=>usedAt('sc',a.w)-usedAt('sc',b.w)||rank.get(a)-rank.get(b)).slice(0,n);
 }
 const rsq=r=>mkQ({t:'en.rs',area:'en',kind:'ניסוח מחדש',dir:'ltr',prompt:`<div class="small mute">בחרי את המשפט הקרוב ביותר במשמעותו:</div><div class="en" style="font-weight:700">${esc(r[0])}</div>`,opts:r[1].map(o=>`<span class="en">${esc(o)}</span>`),a:r[2],ex:esc(r[3]),say:r[0]});
-const rcqs=pi=>{const p=PASSAGES[pi];return p.qs.map(q=>mkQ({t:'en.rc',area:'en',kind:'הבנת הנקרא',dir:'ltr',pass:p,prompt:`<div class="en">${esc(q[0])}</div>`,opts:q[1].map(o=>`<span class="en">${esc(o)}</span>`),a:q[2],ex:esc(q[3])}))};
-const lsqs=li=>{const p=LISTEN[li];return p.qs.map(q=>mkQ({t:'en.ls',area:'en',kind:'האזנה',dir:'ltr',listen:p,prompt:`<div class="en">${esc(q[0])}</div>`,opts:q[1].map(o=>`<span class="en">${esc(o)}</span>`),a:q[2],ex:esc(q[3])}))};
+const rcqs=pi=>{const p=PASSAGES[pi];return p.qs.map(q=>mkQ({t:'en.rc',area:'en',kind:'הבנת הנקרא',dir:'ltr',pass:p,u:'rc:'+pi,prompt:`<div class="en">${esc(q[0])}</div>`,opts:q[1].map(o=>`<span class="en">${esc(o)}</span>`),a:q[2],ex:esc(q[3])}))};
 
 /* Experimental AMIRNET chapters */
 const clipQs=(p,qs=p.qs)=>qs.map(q=>mkQ({t:'en.ls',area:'en',kind:'הרצאה או שיחה',dir:'ltr',listen:p,prompt:`<div class="en">${esc(q[0])}</div>`,opts:q[1].map(o=>`<span class="en">${esc(o)}</span>`),a:q[2],ex:esc(q[3])}));
-const lectCh=()=>{const p=pick(LISTEN);return[...clipQs(p,[pick(p.qs)]),...clipQs(pick(LECT.m)),...clipQs(pick(LECT.l))]};
+const lectCh=()=>[...fclip('ls',LISTEN,1,true),...fclip('lm',LECT.m,1),...fclip('ll',LECT.l,1)];
 const lcq=c=>mkQ({t:'en.lc',area:'en',kind:'השלמת קטע שמע',dir:'ltr',listen:{title:c[0],text:c[1]},prompt:'הקטע נעצר לפני הסוף. איזה המשך הכי מתאים?',opts:c[2].map(o=>`<span class="en">${esc(o)}</span>`),a:0,ex:esc(c[3])});
 const grq=g=>mkQ({t:'en.gr',area:'en',kind:'דקדוק בהקשר',dir:'ltr',prompt:`<div class="en">${esc(g[0])}</div>`,opts:g[1].map(o=>`<span class="en">${esc(o)}</span>`),a:0,ex:esc(g[2]),say:g[0].replace('_____',g[1][0])});
 const wfq=w=>({t:'en.wf',area:'en',kind:'יצירת מילה',inp:true,word:w.a[0],alts:w.a,ph:'type the word',prompt:`<div class="small mute">כתבי את הצורה המתאימה של המילה <b class="en" style="font-size:19px;color:var(--ink)">${esc(w.b)}</b></div><div class="en" style="margin-top:8px">${esc(w.s)}</div>`,opts:[],a:-1,ex:`<b class="en">${esc(w.b)} → ${esc(w.a[0])}</b><div>${esc(w.e)}</div>`,say:w.s.replace('_____',w.a[0])});
@@ -265,24 +283,24 @@ function build(kind,n=10){
    case 'en.en2he':return wordPool(n).map(w=>vq(w,'en2he'));
    case 'en.he2en':return wordPool(n).map(w=>vq(w,'he2en'));
    case 'en.spell':return wordPool(n).map(spq);
-   case 'en.scconn':return shuf(W.filter(w=>w.p==='conn')).slice(0,n).map(scq);
-   case 'en.rc2':{const [a,b]=shuf([...PASSAGES.keys()]);return[...rcqs(a),...rcqs(b)]}
+   case 'en.scconn':return scWords(n,W.filter(w=>w.p==='conn')).map(scq);
+   case 'en.rc2':return fresh('rc',PASSAGES,2).flatMap(x=>rcqs(x[1]));
    case 'en.mix':return shuf([...build('en.sc',5),...build('en.rs',5)]);
    case 'v.lggen':return Array.from({length:n},genLogic);
-   case 'en.sc':return wordPool(n).map(scq);
-   case 'en.rs':return shuf(RESTATE).slice(0,Math.min(n,RESTATE.length)).map(rsq);
-   case 'en.rc':return rcqs(R(0,PASSAGES.length-1));
-   case 'en.ls':return shuf([...LISTEN.keys()]).slice(0,2).flatMap(lsqs);
+   case 'en.sc':return scWords(n).map(scq);
+   case 'en.rs':return fq('rs',RESTATE,n,rsq);
+   case 'en.rc':return rcqs(fresh('rc',PASSAGES,1)[0][1]);
+   case 'en.ls':return fclip('ls',LISTEN,2);
    case 'en.lect':return lectCh();
-   case 'en.lc':return shuf(LCOMP).slice(0,n).map(lcq);
-   case 'en.wf':return shuf(WFORM).slice(0,n).map(wfq);
-   case 'en.gr':return shuf(GRAM).slice(0,n).map(grq);
-   case 'en.wr':return[wrq(pick(WRITE))];
+   case 'en.lc':return fq('lc',LCOMP,n,lcq);
+   case 'en.wf':return fq('wf',WFORM,n,wfq);
+   case 'en.gr':return fq('gr',GRAM,n,grq);
+   case 'en.wr':return fq('wr',WRITE,1,wrq);
    case 'en.hard':{const h=W.filter(w=>(S.words[w.id]||{}).bad>0).sort((a,b)=>(S.words[b.id].bad-S.words[b.id].ok)-(S.words[a.id].bad-S.words[a.id].ok)).slice(0,n);return h.map(w=>vq(w,pick(['en2he','he2en'])))}
-   case 'v.an':return shuf(ANALOGIES).slice(0,n).map(anq);
-   case 'v.lg':return shuf([...shuf(LOGIC).slice(0,Math.ceil(n/2)).map(lgq),...Array.from({length:Math.floor(n/2)},genLogic)]);
-   case 'v.hw':return shuf(HEB_WORDS).slice(0,n).map(hwq);
-   case 'v.mix':return shuf([...shuf(ANALOGIES).slice(0,5).map(anq),...shuf(LOGIC).slice(0,2).map(lgq),genLogic(),genLogic(),genLogic()]);
+   case 'v.an':return fq('an',ANALOGIES,n,anq);
+   case 'v.lg':return shuf([...fq('lg',LOGIC,Math.ceil(n/2),lgq),...Array.from({length:Math.floor(n/2)},genLogic)]);
+   case 'v.hw':return fq('hw',HEB_WORDS,n,hwq);
+   case 'v.mix':return shuf([...fq('an',ANALOGIES,5,anq),...fq('lg',LOGIC,2,lgq),genLogic(),genLogic(),genLogic()]);
    case 'q.mix':return Array.from({length:n},(_,i)=>QT[i%QT.length].g());
    case 'quick':return shuf([...build('en.sc',3),...build('en.rs',2),...build('q.mix',3),...build('v.mix',10).slice(0,2)]);
   }
@@ -291,14 +309,14 @@ function build(kind,n=10){
 }
 /* AMIRNET simulation: the six core chapters in the real order, then either two experimental chapters or a writing task. */
 function amirnetSim(pilots=true){
-  const sc=build('en.sc',12),rs=shuf(RESTATE).slice(0,6).map(rsq);
+  const sc=build('en.sc',12),rs=fq('rs',RESTATE,6,rsq);
   const parts=[['en.sc',sc.slice(0,4)],['en.sc',sc.slice(4,8)],['en.rc',chQs('en.rc')],['en.rs',rs.slice(0,3)],['en.rs',rs.slice(3)],['en.sc',sc.slice(8)]];
   if(pilots)(Math.random()<1/3?['en.wr']:shuf(['en.ls','en.lc','en.wf','en.gr']).slice(0,2)).forEach(k=>parts.push([k,chQs(k),true]));
   return mkChs(parts);
 }
 function mkChs(parts){const qs=[],chs=[];for(const[k,q,pilot]of parts){chs.push({k,name:CH[k][0],from:qs.length,n:q.length,time:CH[k][2]*60,pilot:!!pilot});q.forEach(x=>{if(pilot)x.pilot=true;qs.push(x)})}return{qs,chs}}
 function startChs(title,o,extra){startSes(Object.assign({title,mode:'exam',ch:0,time:o.chs[0].time},o,extra))}
-function psySim(){return[...shuf(QT.flatMap(t=>[t.g(),t.g()])).slice(0,20),...shuf([...shuf(ANALOGIES).slice(0,10).map(anq),...shuf(LOGIC).slice(0,4).map(lgq),...Array.from({length:6},genLogic)])]}
+function psySim(){return[...shuf(QT.flatMap(t=>[t.g(),t.g()])).slice(0,20),...shuf([...fq('an',ANALOGIES,10,anq),...fq('lg',LOGIC,4,lgq),...Array.from({length:6},genLogic)])]}
 
 /* ---------- estimates ---------- */
 function est(c,n){if(!n)return null;const p=c/n,adj=Math.max(0,(p-.25)/.75),s=50+100*adj,se=Math.sqrt(Math.max(p*(1-p),.04)/n)/.75*100,m=1.96*se+8;return{s:Math.round(clamp(s,50,150)),lo:Math.round(clamp(s-m,50,150)),hi:Math.round(clamp(s+m,50,150)),n,p}}
@@ -386,7 +404,7 @@ const SUBS={
  'en-vocab':{area:'en',name:'אוצר מילים',ic:'Aa',t:'en.vocab',d:()=>`${W.length} מילים אקדמיות ב־${UNITS.length} יחידות. ${mastered()} כבר נשלטות.`,
   modes:()=>[['flash','כרטיסיות חכמות',`${due().length} מילים לחזרה ועד ${S.newPerDay} מילים חדשות. מילים שטעית בהן חוזרות מהר יותר`],['run:en.en2he','חידון מילים','10 מילים באנגלית, בוחרים את הפירוש. כמו בבחינה: מזהים משמעות, לא כותבים'],['go:words','מאגר המילים','כל המילים לפי יחידות, עם חיפוש וכרטיסיות ליחידה']],
   tips:['מילות הקישור (היחידה הראשונה) הכי משתלמות: הן קובעות את כיוון המשפט.','עדיף 10 דקות כרטיסיות כל יום משעה פעם בשבוע. המילים חוזרות בדיוק כשהן מתחילות להישכח.','תשמעי כל מילה ותגידי אותה בקול. זה מחזק את הזיכרון.']},
- 'en-sc':{area:'en',name:'השלמת משפטים',ic:'__',t:'en.sc',d:()=>'משפט עם מילה חסרה וארבע אפשרויות. השאלות נבנות מתוך מאגר המילים, אז הן לא נגמרות.',
+ 'en-sc':{area:'en',name:'השלמת משפטים',ic:'__',t:'en.sc',d:()=>`משפט עם מילה חסרה וארבע אפשרויות. ${W.length} משפטים במאגר, אחד לכל מילה, ואף אחד מהם לא מופיע בכרטיסיות.`,
   modes:()=>[['run:en.sc','תרגול','10 משפטים, הסבר אחרי כל תשובה'],['chap:en.sc','פרק אמיתי',chTxt('en.sc')],['sprint:en.sc','ספרינט',SPR(12)]],
   tips:['לקרוא את כל המשפט לפני שמסתכלים על התשובות.','לחפש מילת קישור (but, although, because): היא אומרת אם החסר דומה או מנוגד.','לנחש מילה משלך ורק אז לחפש אותה בין האפשרויות.']},
  'en-rs':{area:'en',name:'ניסוח מחדש',ic:'⇄',t:'en.rs',d:()=>`משפט וארבעה ניסוחים. בוחרים את זה ששומר על המשמעות. ${RESTATE.length} משפטים במאגר.`,
@@ -581,7 +599,7 @@ function drawSes(){
   if(S.autoSay&&!showAns&&(q.listenWord||q.wordSay))setTimeout(()=>say(q.listenWord||q.wordSay),250);
 }
 function answer(j){
-  const s=SES;if(s.mode==='practice'){if(s.ans[s.i]!==null)return;s.ans[s.i]=j;const q=s.qs[s.i],ok=isRight(q,j);record(q.t,ok);if(q.wid)grade(q.wid,ok);drawSes();if(S.autoSay&&q.say&&q.t==='en.vocab'&&!q.listenWord)say(q.say);celebrate()}
+  const s=SES;if(s.mode==='practice'){if(s.ans[s.i]!==null)return;s.ans[s.i]=j;const q=s.qs[s.i],ok=isRight(q,j);markUsed(q);record(q.t,ok);if(q.wid)grade(q.wid,ok);drawSes();if(S.autoSay&&q.say&&q.t==='en.vocab'&&!q.listenWord)say(q.say);celebrate()}
   else{s.ans[s.i]=j;drawSes()}
 }
 function finishPractice(){
@@ -593,13 +611,13 @@ function finishPractice(){
 }
 function reviewList(s){const wr=s.qs.map((q,i)=>[q,s.ans[i]]).filter(([q,a])=>!q.write&&!isRight(q,a));return wr.length?`<h3 style="margin:16px 0 10px">טעויות לחזרה (${wr.length})</h3>`+wr.map(([q,a])=>`<details class="card"><summary><span style="flex:1">${q.prompt.replace(/<[^>]+>/g,' ').slice(0,90)}</span></summary>${qCard(q,0,true,a)}</details>`).join(''):'<p class="mute" style="text-align:center">אפס טעויות. מושלם.</p>'}
 /* One answered exam question. A writing task is saved as an essay, and counts toward the day once it has enough words. */
-function recQ(q,a){if(a===null)return;if(q.write){const n=wcount(a);if(n>=20&&!JM()){S.essays=[...(S.essays||[]),{d:dkey(),p:q.task,x:a}].slice(-30);save()}if(n>=WMIN)record('en.wr',true);return}const ok=isRight(q,a);record(q.t,ok);if(q.wid)grade(q.wid,ok)}
+function recQ(q,a){if(a===null)return;markUsed(q);if(q.write){const n=wcount(a);if(n>=20&&!JM()){S.essays=[...(S.essays||[]),{d:dkey(),p:q.task,x:a}].slice(-30);save()}if(n>=WMIN)record('en.wr',true);return}const ok=isRight(q,a);record(q.t,ok);if(q.wid)grade(q.wid,ok)}
 function chTable(s){return`<div class="card"><h3>לפי פרקים</h3><div class="list">${s.chs.map((c,i)=>{const qs=s.qs.slice(c.from,c.from+c.n),k=qs.filter((q,j)=>isRight(q,s.ans[c.from+j])).length;return`<div class="it"><span style="flex:1">${i+1}. ${c.name}${c.pilot?' <span class="small mute">(ניסיוני)</span>':''}</span><b>${c.k==='en.wr'?`${wcount(s.ans[c.from])} מילים`:`${k}/${c.n}`}</b></div>`}).join('')}</div></div>`}
 function finishExam(){
   const s=SES;if(!s||s.done)return;s.done=true;clearInterval(TMR);
   const secs={en:{c:0,n:0},q:{c:0,n:0},v:{c:0,n:0}};
   /* experimental chapters stay out of the score estimate */
-  s.qs.forEach((q,i)=>{if(!q.pilot){secs[q.area].n++;if(isRight(q,s.ans[i]))secs[q.area].c++}recQ(q,s.ans[i])});hush();
+  s.qs.forEach((q,i)=>{if(!q.pilot){secs[q.area].n++;if(isRight(q,s.ans[i]))secs[q.area].c++}recQ(q,s.ans[i]);if(s.ans[i]===null)markUsed(q)});hush();
   const essays=s.qs.map((q,i)=>q.write?essayCard(q,s.ans[i]):'').join('');
   if(!s.sprint&&!JM())S.sims.push({d:dkey(),title:s.title,secs,min:Math.round((Date.now()-s.t0)/6e4)});save();
   const E=secs.en.n?est(secs.en.c,secs.en.n):null,Q=secs.q.n?est(secs.q.c,secs.q.n):null,Vv=secs.v.n?est(secs.v.c,secs.v.n):null;
@@ -681,8 +699,8 @@ document.addEventListener('click',e=>{
   if(a==='copyes'){const t=b.dataset.txt;navigator.clipboard.writeText(t).then(()=>toast('החיבור הועתק'),()=>toast('לא הצלחתי להעתיק'));return}
   if(a==='sim:psy'){startSes({title:'סימולציית פסיכומטרי',qs:psySim(),mode:'exam',time:40*60});return}
   if(a==='selftest'){const ar=$('#stA').value,n=+$('#stN').value,t=$('#stT').checked;let qs;
-    if(ar==='en')qs=shuf([...build('en.sc',Math.ceil(n*.6)),...shuf(RESTATE).slice(0,Math.ceil(n*.4)).map(rsq)]).slice(0,n);
-    else if(ar==='q')qs=shuf(build('q.mix',n));else if(ar==='v')qs=shuf([...shuf(ANALOGIES).map(anq),...shuf(LOGIC).map(lgq),...Array.from({length:6},genLogic)]).slice(0,n);
+    if(ar==='en')qs=shuf([...build('en.sc',Math.ceil(n*.6)),...fq('rs',RESTATE,Math.ceil(n*.4),rsq)]).slice(0,n);
+    else if(ar==='q')qs=shuf(build('q.mix',n));else if(ar==='v')qs=shuf([...fq('an',ANALOGIES,Math.ceil(n*.5),anq),...fq('lg',LOGIC,Math.ceil(n*.25),lgq),...Array.from({length:n},genLogic).slice(0,Math.ceil(n*.25))]).slice(0,n);
     else qs=shuf([...build('en.sc',Math.ceil(n/3)),...build('q.mix',Math.ceil(n/3)),...build('v.mix',10).slice(0,Math.ceil(n/3))]).slice(0,n);
     startSes({title:'מבחן עצמי',qs,mode:'exam',time:t?n*60:0});return}
   if(a==='official'&&JM()){toast('במצב יונתן לא נשמרים ציונים');return}
@@ -691,7 +709,7 @@ document.addEventListener('click',e=>{
   if(a==='restore'){try{const o=JSON.parse(decodeURIComponent(escape(atob($('#bkIn').value.trim()))));if(!o||typeof o!=='object'||!o.days)throw 0;S=Object.assign({},DEF,o);migrate();save();toast('שוחזר בהצלחה');go('home')}catch(err){toast('הקוד לא תקין')}return}
   if(a==='syncnow'){setSync('connecting');dirty=true;pull();return}
   if(a.startsWith('reset:')){const all=a==='reset:all';const m=modal(`<h3>${all?'לאפס את כל ההתקדמות?':'לאפס את המילים?'}</h3><p>${all?'הרצף, המילים, הדיוק בנושאים, המבחנים והציונים יימחקו.':'כל המילים יחזרו להיות חדשות.'} אי אפשר לבטל את זה.</p><div class="row" style="justify-content:center"><button class="btn ghost" data-close>ביטול</button><button class="btn" id="doReset" style="background:var(--bad)">כן, לאפס</button></div>`);
-    m.querySelector('#doReset').onclick=()=>{m.remove();if(all){const keep={goal:S.goal,goals:S.goals,exam:S.exam,autoSay:S.autoSay,rate:S.rate,remind:S.remind,newPerDay:S.newPerDay};S=Object.assign({},DEF,{days:{},topics:{},words:{},sims:[],official:[],celebrated:{},essays:[]},keep);S.last=undefined}else S.words={};save();toast(all?'כל ההתקדמות אופסה':'המילים אופסו');go(all?'home':'settings')};return}
+    m.querySelector('#doReset').onclick=()=>{m.remove();if(all){const keep={goal:S.goal,goals:S.goals,exam:S.exam,autoSay:S.autoSay,rate:S.rate,remind:S.remind,newPerDay:S.newPerDay};S=Object.assign({},DEF,{days:{},topics:{},words:{},sims:[],official:[],celebrated:{},essays:[],used:{}},keep);S.last=undefined}else S.words={};save();toast(all?'כל ההתקדמות אופסה':'המילים אופסו');go(all?'home':'settings')};return}
 });
 document.addEventListener('input',e=>{if(SES&&SES.mode==='exam'&&!SES.done&&(e.target.id==='spin'||e.target.id==='wrin')){const v=e.target.value;SES.ans[SES.i]=v.trim()?v:null;const d=document.querySelector('.dots .cur');if(d)d.classList.toggle('ans',!!v.trim());if(e.target.id==='wrin')$('#wcnt').innerHTML=wcTxt(v);return}if(e.target.id==='wsearch'){wf.q=e.target.value;drawWords()}});
 document.addEventListener('change',e=>{const id=e.target.id;
